@@ -1,0 +1,2522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>School Attendance System</title>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Inter Font & FontAwesome Icons -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<!-- Live QR Scanner & Generator Libraries -->
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+      },
+      colors: {
+        brand: {
+          blue: '#1b3bbb',
+          darkBlue: '#0c1240',
+          gradientStart: '#080521',
+          gradientEnd: '#2930bf',
+          lightBg: '#e6e6e6',
+          pillGreen: '#73e64d',
+          pillRed: '#ff3333'
+        }
+      }
+    }
+  }
+}
+</script>
+<style>
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.custom-gradient-bg {
+  background: linear-gradient(135deg, #05041a 0%, #11197a 55%, #1d28c2 100%);
+}
+.login-hero-bg {
+  background: linear-gradient(180deg, #040314 0%, #1e28c4 100%);
+}
+#qr-reader video {
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  object-fit: cover;
+}
+#student-qr-canvas img,
+#student-qr-canvas canvas,
+#my-portal-qr-canvas img,
+#my-portal-qr-canvas canvas {
+  margin: 0 auto;
+  border-radius: 12px;
+  max-width: 100%;
+  height: auto;
+}
+@media (max-width: 639px) {
+  .screen-view {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  input, select {
+    font-size: 16px;
+  }
+}
+
+
+/* =========================================================
+   RAM ATTENDANCE SYSTEM - ADDITIONAL RESPONSIVE LAYOUT
+   This stylesheet supplements the existing Tailwind classes.
+   Existing HTML structure, JavaScript, and API calls are kept.
+   ========================================================= */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { width: 100%; max-width: 100%; overflow-x: hidden; }
+body { -webkit-text-size-adjust: 100%; }
+#app-root, .screen-view { width: 100%; max-width: 100%; min-width: 0; }
+.screen-view { min-height: 100vh; min-height: 100dvh; }
+img, video, canvas, svg { max-width: 100%; }
+input, select, textarea, button { max-width: 100%; }
+input, select, textarea { min-width: 0; }
+button { touch-action: manipulation; }
+
+/* Long tables remain usable without stretching the whole page. */
+#screen-dashboard main,
+#screen-checkin main,
+#screen-reports main,
+#screen-assistant main,
+#screen-student-portal main { min-width: 0; }
+#screen-dashboard .overflow-x-auto,
+#screen-reports .overflow-x-auto,
+#screen-checkin .overflow-x-auto { max-width: 100%; -webkit-overflow-scrolling: touch; }
+#student-table-rows, #report-table-rows { min-width: 0; }
+
+/* QR scanner and generated QR codes scale to their containers. */
+#qr-reader { max-width: 100%; }
+#qr-reader video { display: block; max-width: 100%; object-fit: cover; }
+#student-qr-canvas, #my-portal-qr-canvas { max-width: 100%; overflow: hidden; }
+#student-qr-canvas img, #student-qr-canvas canvas,
+#my-portal-qr-canvas img, #my-portal-qr-canvas canvas {
+  display: block; width: auto; max-width: 100%; height: auto; margin-inline: auto;
+}
+
+/* Tablets and compact laptops */
+@media (min-width: 640px) and (max-width: 1023px) {
+  #screen-dashboard { padding: 1.25rem; }
+  #screen-dashboard > .flex-1 { gap: 1rem; }
+  #screen-dashboard aside { flex-wrap: wrap; }
+  #screen-dashboard main { padding: 1.25rem; }
+}
+
+/* Phones */
+@media (max-width: 639px) {
+  .screen-view { padding-left: 0.75rem; padding-right: 0.75rem; }
+
+  /* Signup and login: keep the hero compact and forms full-width. */
+  #screen-signup, #screen-login { flex-direction: column; }
+  #screen-signup > div:first-child,
+  #screen-login > div:first-child {
+    width: 100%; min-height: 115px; border-radius: 0 0 2rem 0;
+  }
+  #screen-signup > div:last-child,
+  #screen-login > div:last-child { width: 100%; padding: 1rem; }
+  #screen-signup form, #screen-login form { width: 100%; }
+  #screen-signup input, #screen-login input { min-width: 0; }
+
+  /* Student portal and other page headers wrap instead of overflowing. */
+  #screen-student-portal header { align-items: flex-start; flex-wrap: wrap; }
+  #screen-checkin h1 { min-width: 0; overflow-wrap: anywhere; }
+
+  /* Dashboard navigation becomes a horizontally scrollable tab row. */
+  #screen-dashboard > .flex-1 { min-width: 0; }
+  #screen-dashboard aside {
+    display: flex; flex-direction: row; flex-wrap: nowrap;
+    width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden;
+    gap: 0.5rem; padding: 0.25rem 0 0.65rem;
+    -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+  }
+  #screen-dashboard aside button {
+    flex: 0 0 auto; min-height: 40px; white-space: nowrap;
+    padding: 0.55rem 0.75rem; border-radius: 0.75rem;
+    background: rgba(0,0,0,.22); font-size: 0.78rem;
+  }
+  #screen-dashboard aside button i { width: auto; }
+
+  /* Dashboard cards and counters fit narrow screens. */
+  #screen-dashboard main { width: 100%; padding: 0.85rem; border-radius: 1.1rem; }
+  #screen-dashboard main > .grid { grid-template-columns: minmax(0, 1fr); }
+  #screen-dashboard main .divide-x > div { min-width: 0; padding-inline: 0.15rem; }
+  #screen-dashboard main .divide-x span { overflow-wrap: anywhere; }
+  #room-selector-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* Keep wide attendance/report rows inside their own scroll area. */
+  #screen-dashboard main .overflow-x-auto,
+  #screen-reports .overflow-x-auto,
+  #screen-checkin .overflow-x-auto { overflow-x: auto; }
+  #screen-dashboard main .min-w-\[540px\],
+  #screen-dashboard main .min-w-\[620px\] { min-width: 540px; }
+
+  /* Forms and controls use the available width. */
+  #screen-checkin input, #screen-checkin select,
+  #screen-reports input, #screen-reports select,
+  #screen-assistant input, #screen-assistant textarea,
+  #screen-student-portal input, #screen-student-portal select {
+    width: 100%; max-width: 100%; font-size: 16px;
+  }
+  #screen-checkin button, #screen-reports button,
+  #screen-assistant button, #screen-student-portal button { min-height: 40px; }
+
+  /* Scanner should not exceed the phone viewport. */
+  #qr-reader { width: min(76vw, 290px); height: min(76vw, 290px); margin-inline: auto; }
+
+  /* Avoid oversized headings and unbroken content. */
+  h1, h2, h3, p, span, label { overflow-wrap: break-word; }
+  #notifications-popover { max-width: calc(100vw - 1.5rem); }
+}
+
+/* Extra-small phones */
+@media (max-width: 380px) {
+  #screen-dashboard { padding: 0.5rem; }
+  #screen-dashboard main { padding: 0.65rem; }
+  #screen-dashboard aside button { font-size: 0.7rem; padding: 0.45rem 0.6rem; }
+  #screen-dashboard main .divide-x span { font-size: 0.68rem; }
+  #room-selector-container { gap: 0.35rem; }
+  #qr-reader { width: 220px; height: 220px; }
+}
+
+</style>
+</head>
+<body class="bg-slate-950 text-slate-800 font-sans min-h-screen flex flex-col antialiased overflow-x-hidden">
+<!-- APP WRAPPER -->
+<div id="app-root" class="w-full min-h-screen flex flex-col justify-center items-center relative overflow-x-hidden">
+<!-- SCREEN 1: SIGN UP PAGE (MATCHING DESIGN) -->
+<div id="screen-signup" class="screen-view w-full min-h-screen flex flex-col md:flex-row bg-white">
+<!-- Left Gradient Hero Panel -->
+<div class="w-full md:w-[46%] min-h-[160px] sm:min-h-[280px] md:min-h-screen login-hero-bg rounded-br-[48px] sm:rounded-br-[56px] md:rounded-r-[80px] shrink-0"></div>
+<!-- Right Sign Up Form Panel -->
+<div class="w-full md:w-[54%] flex-1 flex flex-col items-center justify-center p-4 sm:p-14 bg-white relative">
+<div class="w-full max-w-md bg-white rounded-[26px] sm:rounded-[32px] border-2 border-slate-900 p-5 sm:p-10 shadow-xl space-y-5 sm:space-y-6">
+<h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 flex items-center gap-1.5">
+Sign <span class="text-[#1f29c7]">Up</span>
+</h1>
+<form onsubmit="handleSignUp(event)" class="space-y-3.5 sm:space-y-4">
+<div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2">
+<span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Sign Up As:</span>
+<div class="flex items-center gap-2">
+<button type="button" id="role-btn-student" onclick="setSignupRole('student')" class="px-3.5 py-1 rounded-full text-xs font-extrabold border border-slate-900 bg-white text-slate-900 transition">
+Student
+</button>
+<button type="button" id="role-btn-prof" onclick="setSignupRole('prof')" class="px-3.5 py-1 rounded-full text-xs font-extrabold border border-slate-900 bg-[#1f29c7] text-white transition">
+Prof
+</button>
+<input type="hidden" id="signup-role" value="prof">
+</div>
+</div>
+<div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center space-x-2">
+<span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Full Name:</span>
+<input type="text" id="signup-name" required placeholder="" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
+</div>
+<div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center space-x-2">
+<span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Email:</span>
+<input type="email" id="signup-email" required placeholder="" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
+</div>
+<div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center space-x-2">
+<span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Password:</span>
+<input type="password" id="signup-password" required placeholder="" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
+</div>
+<button type="submit" class="w-full py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-[#050214] to-[#232cc4] text-white font-bold text-base sm:text-lg shadow-lg hover:opacity-95 transition transform active:scale-95">
+Sign Up
+</button>
+</form>
+<p class="text-center text-xs sm:text-sm font-semibold text-slate-700 pt-1">
+Already have an account?
+<button type="button" onclick="switchScreen('login')" class="text-[#1f29c7] font-extrabold hover:underline ml-1">
+Sign In
+</button>
+</p>
+</div>
+</div>
+</div>
+<!-- SCREEN 2: SIGN IN / LOG IN PAGE (APPEARS AFTER SIGN UP) -->
+<div id="screen-login" class="screen-view hidden w-full min-h-screen flex flex-col md:flex-row bg-white">
+<!-- Left Gradient Hero Panel -->
+<div class="w-full md:w-[46%] min-h-[160px] sm:min-h-[280px] md:min-h-screen login-hero-bg rounded-br-[48px] sm:rounded-br-[56px] md:rounded-r-[80px] shrink-0"></div>
+<!-- Right Login Form Panel -->
+<div class="w-full md:w-[54%] flex-1 flex flex-col items-center justify-center p-4 sm:p-14 bg-white relative">
+<div class="w-full max-w-md bg-white rounded-[26px] sm:rounded-[32px] border-2 border-slate-900 p-5 sm:p-10 shadow-xl space-y-5 sm:space-y-6">
+<h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 flex items-center gap-1.5">
+Sign <span class="text-[#1f29c7]">In</span>
+</h1>
+<form onsubmit="handleLogin(event)" class="space-y-4 sm:space-y-5">
+<div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center space-x-2">
+<span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Email:</span>
+<input type="email" id="login-email" required placeholder="" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
+</div>
+<div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center space-x-2">
+<span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Password:</span>
+<input type="password" id="login-password" required placeholder="" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
+</div>
+<button type="submit" class="w-full py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-[#050214] to-[#232cc4] text-white font-bold text-base sm:text-lg shadow-lg hover:opacity-95 transition transform active:scale-95">
+Sign In
+</button>
+</form>
+<p class="text-center text-xs sm:text-sm font-semibold text-slate-700 pt-1">
+Don't have an account?
+<button type="button" onclick="switchScreen('signup')" class="text-[#1f29c7] font-extrabold hover:underline ml-1">
+Sign Up
+</button>
+</p>
+</div>
+</div>
+</div>
+<!-- SCREEN 2B: STUDENT PORTAL PAGE (STUDENT ONLY - QR GENERATOR) -->
+<div id="screen-student-portal" class="screen-view hidden w-full min-h-screen custom-gradient-bg text-white flex flex-col p-3.5 sm:p-8 lg:p-10 justify-between">
+<header class="flex items-center justify-between gap-3 mb-4 sm:mb-8">
+<div>
+<h1 class="text-lg sm:text-3xl font-extrabold tracking-tight">Student QR Pass</h1>
+<p class="text-xs sm:text-sm text-indigo-200 font-medium">Enter your details to generate your QR code</p>
+</div>
+<button type="button" onclick="logoutCurrentUser()" class="px-4 py-2 rounded-full bg-black/80 hover:bg-black text-white text-xs sm:text-sm font-bold border border-slate-700 shrink-0">
+Sign Out
+</button>
+</header>
+
+<div class="max-w-4xl w-full mx-auto my-auto grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+<!-- Left: Student Details Form -->
+<div class="bg-[#cfd6de] rounded-[24px] sm:rounded-[32px] p-4 sm:p-6 text-slate-900 shadow-2xl">
+<form onsubmit="handleStudentPortalSubmit(event)" class="bg-white rounded-[20px] sm:rounded-[24px] p-4 sm:p-6 space-y-3.5 sm:space-y-4 shadow-sm">
+<h2 class="text-base sm:text-xl font-extrabold text-slate-900">Student Information</h2>
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Full Name</label>
+<input type="text" id="portal-student-name" required placeholder="Dela Cruz, Juan M." class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Student ID</label>
+<input type="text" id="portal-student-id" required placeholder="2024-113678" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Course</label>
+<input type="text" id="portal-student-course" required placeholder="BSIT" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Block</label>
+<input type="text" id="portal-student-block" required placeholder="ICS-01-502P" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+<button type="submit" class="w-full py-3 rounded-full bg-gradient-to-r from-[#050214] to-[#232cc4] text-white font-bold text-sm sm:text-base shadow-lg hover:opacity-95 transition">
+Generate QR Code
+</button>
+</form>
+</div>
+
+<!-- Right: Student Name & Generated QR Beside Each Other -->
+<div class="bg-[#cfd6de] rounded-[24px] sm:rounded-[32px] p-4 sm:p-6 text-slate-900 shadow-2xl flex items-center justify-center">
+<div class="bg-white rounded-[20px] sm:rounded-[24px] p-4 sm:p-6 w-full flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm">
+<div class="flex-1 min-w-0 space-y-1 text-center sm:text-left">
+<div class="text-[11px] font-bold uppercase tracking-wide text-[#1d28c2]">Student Name</div>
+<h2 id="portal-display-name" class="text-lg sm:text-xl font-extrabold text-slate-900 break-words">No Name Yet</h2>
+<p id="portal-display-id" class="text-xs sm:text-sm font-semibold text-slate-700">ID: --</p>
+<p id="portal-display-course" class="text-xs sm:text-sm font-semibold text-slate-700">Course: --</p>
+<p id="portal-display-block" class="text-xs sm:text-sm font-semibold text-slate-700">Block: --</p>
+</div>
+<div class="flex flex-col items-center gap-2 shrink-0">
+<div id="my-portal-qr-canvas" class="bg-slate-100 p-2.5 rounded-2xl border border-slate-200 flex items-center justify-center min-w-[144px] min-h-[144px]">
+<span class="text-[11px] font-semibold text-slate-400">QR Preview</span>
+</div>
+<button type="button" onclick="downloadPortalQr()" class="px-4 py-1.5 rounded-full bg-[#1d28c2] text-white font-bold text-xs shadow flex items-center gap-1.5">
+<i class="fa-solid fa-download"></i>
+<span>Download QR</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+
+<div class="w-4"></div>
+</div>
+<!-- SCREEN 3: PROFESSOR / SCHOOL DASHBOARD -->
+<div id="screen-dashboard" class="screen-view hidden w-full min-h-screen custom-gradient-bg text-white flex flex-col p-3.5 sm:p-8 lg:p-10">
+<!-- Header Bar -->
+<header class="flex flex-wrap justify-between items-center gap-3 sm:gap-4 mb-4 sm:mb-8 relative">
+<div class="flex items-center space-x-2.5 sm:space-x-4 min-w-0">
+<button onclick="switchScreen('login')" aria-label="Back to Login" class="text-white hover:text-indigo-200 transition text-lg sm:text-2xl p-1 shrink-0">
+<i class="fa-solid fa-arrow-left"></i>
+</button>
+<h1 class="text-lg sm:text-3xl font-extrabold tracking-tight truncate">School Attendance</h1>
+</div>
+<div class="flex items-center space-x-2 sm:space-x-6 ml-auto order-2 sm:order-3">
+<!-- Notification Bell & Alerts Popover -->
+<div class="relative shrink-0">
+<button onclick="toggleNotificationsPanel(event)" aria-label="Notifications" class="relative text-white hover:text-indigo-200 transition p-1">
+<i class="fa-solid fa-bell text-lg sm:text-2xl"></i>
+<span id="notif-badge-count" class="hidden absolute -top-1.5 -right-2 bg-[#ff2b2b] text-white text-[10px] font-extrabold rounded-full px-1.5 py-0.5 leading-none">0</span>
+</button>
+<div id="notifications-popover" class="hidden fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-16 sm:top-auto sm:mt-3 w-auto sm:w-80 max-w-[94vw] bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 p-4 z-40 space-y-3">
+<div class="flex items-center justify-between border-b border-slate-200 pb-2">
+<span class="font-extrabold text-sm">Alerts & Notifications</span>
+<button type="button" onclick="closeNotificationsPanel()" class="text-slate-400 hover:text-slate-700 text-xs font-bold">Close</button>
+</div>
+<div id="notifications-list" class="space-y-2 max-h-60 overflow-y-auto text-xs">
+<!-- Populated dynamically -->
+</div>
+</div>
+</div>
+<!-- User Profile -->
+<div onclick="logoutCurrentUser()" title="Switch Account / Sign Out" class="flex items-center space-x-1.5 sm:space-x-3 cursor-pointer group shrink-0">
+<span id="dashboard-prof-name" class="text-xs sm:text-base font-bold max-w-[84px] sm:max-w-none truncate">User</span>
+<div class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black flex items-center justify-center border border-slate-700">
+<i class="fa-solid fa-user text-white text-sm sm:text-lg"></i>
+</div>
+</div>
+</div>
+<!-- Search Bar -->
+<div class="w-full sm:w-64 order-3 sm:order-2">
+<div class="bg-black/95 rounded-full px-4 sm:px-5 py-2 flex items-center space-x-2 border border-slate-800 w-full">
+<input type="text" id="dashboard-search-input" onkeyup="filterTable(this.value)" placeholder="" class="bg-transparent text-xs sm:text-sm text-white focus:outline-none w-full min-w-0">
+<i class="fa-solid fa-magnifying-glass text-white text-sm shrink-0"></i>
+</div>
+</div>
+</header>
+<!-- Main Layout Body -->
+<div class="flex-1 flex flex-col lg:flex-row gap-4 sm:gap-6 lg:gap-8">
+<!-- Sidebar Nav -->
+<aside class="w-full lg:w-56 flex lg:flex-col justify-start lg:justify-start gap-2 sm:gap-3 lg:gap-6 overflow-x-auto pb-1.5 lg:pb-0 shrink-0">
+<button onclick="switchScreen('dashboard')" id="nav-rooms" class="flex items-center space-x-2 lg:space-x-4 text-left font-bold text-xs sm:text-lg lg:text-xl text-white hover:text-indigo-300 transition whitespace-nowrap shrink-0 px-2 py-1 lg:p-0">
+<i class="fa-solid fa-users-viewfinder text-sm sm:text-lg lg:text-2xl w-5 sm:w-6 lg:w-8"></i>
+<span>Rooms</span>
+</button>
+<button onclick="switchScreen('checkin')" id="nav-student-checkin" class="flex items-center space-x-2 lg:space-x-4 text-left font-bold text-xs sm:text-lg lg:text-xl text-white hover:text-indigo-300 transition whitespace-nowrap shrink-0 px-2 py-1 lg:p-0">
+<i class="fa-solid fa-user-check text-sm sm:text-lg lg:text-2xl w-5 sm:w-6 lg:w-8"></i>
+<span>Student Check In</span>
+</button>
+<button onclick="switchScreen('reports')" id="nav-attendance" class="flex items-center space-x-2 lg:space-x-4 text-left font-bold text-xs sm:text-lg lg:text-xl text-white hover:text-indigo-300 transition whitespace-nowrap shrink-0 px-2 py-1 lg:p-0">
+<i class="fa-solid fa-clipboard-user text-sm sm:text-lg lg:text-2xl w-5 sm:w-6 lg:w-8"></i>
+<span>Attendance Report</span>
+</button>
+<button onclick="switchScreen('assistant')" id="nav-nlp-assistant" class="flex items-center space-x-2 lg:space-x-4 text-left font-bold text-xs sm:text-lg lg:text-xl text-white hover:text-indigo-300 transition whitespace-nowrap shrink-0 px-2 py-1 lg:p-0">
+<i class="fa-solid fa-file-lines text-sm sm:text-lg lg:text-2xl w-5 sm:w-6 lg:w-8"></i>
+<span>NLP Assistant</span>
+</button>
+</aside>
+<!-- Center & Right Main Card Area -->
+<main class="flex-1 bg-[#cfd6de] rounded-[22px] sm:rounded-[36px] p-3.5 sm:p-7 lg:p-8 text-slate-900 flex flex-col justify-between space-y-4 sm:space-y-6 shadow-2xl min-w-0">
+<!-- Top Cards Row -->
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-3.5 sm:gap-6">
+<!-- Room List Selector Box -->
+<div class="xl:col-span-7 bg-white rounded-[20px] sm:rounded-[26px] p-4 sm:p-6 space-y-2.5 sm:space-y-3 shadow-sm">
+<div class="flex items-center justify-between gap-2">
+<h2 class="text-base sm:text-xl font-extrabold text-slate-900">Room List</h2>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5" id="room-selector-container">
+<div onclick="selectActiveRoom('Room 406')" class="room-option bg-[#cfd7e6] text-slate-900 font-bold py-2 sm:py-2.5 px-4 sm:px-5 rounded-full cursor-pointer transition text-xs sm:text-base text-center sm:text-left">
+Room 406
+</div>
+<div onclick="selectActiveRoom('Room 407')" class="room-option hover:bg-slate-100 text-slate-900 font-bold py-2 sm:py-2.5 px-4 sm:px-5 rounded-full cursor-pointer transition text-xs sm:text-base text-center sm:text-left">
+Room 407
+</div>
+<div onclick="selectActiveRoom('Room 408')" class="room-option hover:bg-slate-100 text-slate-900 font-bold py-2 sm:py-2.5 px-4 sm:px-5 rounded-full cursor-pointer transition text-xs sm:text-base text-center sm:text-left">
+Room 408
+</div>
+<div onclick="selectActiveRoom('Room 504')" class="room-option hover:bg-slate-100 text-slate-900 font-bold py-2 sm:py-2.5 px-4 sm:px-5 rounded-full cursor-pointer transition text-xs sm:text-base text-center sm:text-left">
+Room 504
+</div>
+</div>
+</div>
+<!-- Room Active QR Card -->
+<div class="xl:col-span-5 bg-white rounded-[20px] sm:rounded-[26px] p-4 sm:p-6 flex items-center justify-between gap-4 shadow-sm">
+<div class="flex-1 min-w-0">
+<h2 id="active-room-display-title" class="text-base sm:text-xl font-black text-slate-900 uppercase truncate">ROOM 406</h2>
+</div>
+<div onclick="switchScreen('checkin')" class="border-l-2 border-slate-900 pl-4 sm:pl-6 flex items-center justify-center cursor-pointer shrink-0">
+<i class="fa-solid fa-qrcode text-5xl sm:text-8xl text-slate-900 hover:scale-105 transition"></i>
+</div>
+</div>
+</div>
+<!-- Search Match Lookup Bar (Shown when searching in Rooms header search) -->
+<div id="dashboard-search-lookup" class="hidden bg-white rounded-[18px] sm:rounded-[22px] p-3.5 sm:p-4 shadow-sm space-y-2">
+<div class="flex items-center justify-between">
+<span class="text-xs font-extrabold uppercase tracking-wide text-slate-700">Student Status Lookup</span>
+<button type="button" onclick="clearDashboardSearch()" class="text-xs font-bold text-[#1d28c2] hover:underline">Clear</button>
+</div>
+<div id="dashboard-search-lookup-cards" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+</div>
+<!-- Middle Attendance Counters Card -->
+<div class="bg-white rounded-[18px] sm:rounded-[22px] py-3 sm:py-3.5 px-2 sm:px-8 grid grid-cols-3 items-center shadow-sm divide-x divide-slate-300">
+<div class="text-center px-1 sm:px-2">
+<span class="text-xs sm:text-2xl font-extrabold text-[#62dc39]">Present: </span>
+<span id="count-present" class="text-xs sm:text-2xl font-extrabold text-[#62dc39]">3</span>
+</div>
+<div class="text-center px-1 sm:px-2">
+<span class="text-xs sm:text-2xl font-extrabold text-[#f7942a]">Late: </span>
+<span id="count-late" class="text-xs sm:text-2xl font-extrabold text-[#f7942a]">0</span>
+</div>
+<div class="text-center px-1 sm:px-2">
+<span class="text-xs sm:text-2xl font-extrabold text-[#ff2b2b]">Absent: </span>
+<span id="count-absent" class="text-xs sm:text-2xl font-extrabold text-[#ff2b2b]">0</span>
+</div>
+</div>
+<!-- Bottom Attendance Table Card -->
+<div class="bg-white rounded-[20px] sm:rounded-[24px] overflow-x-auto shadow-sm flex-1 flex flex-col">
+<div class="min-w-[540px] sm:min-w-[620px]">
+<div class="bg-[#e4e4e4] px-4 sm:px-6 py-3 sm:py-3.5 font-bold text-slate-900 grid grid-cols-12 text-xs sm:text-sm border-b border-slate-300">
+<div class="col-span-4">Student</div>
+<div class="col-span-2">ID</div>
+<div class="col-span-2">Course</div>
+<div class="col-span-1">Time-In</div>
+<div class="col-span-3 text-right pr-2 sm:pr-3">Status</div>
+</div>
+<div id="student-table-rows" class="divide-y divide-slate-200 overflow-y-auto max-h-64">
+<!-- Populated dynamically -->
+</div>
+</div>
+</div>
+</main>
+</div>
+</div>
+<!-- SCREEN 4: ATTENDANCE CHECK-IN (MATCHING DESIGN + LIVE QR CAMERA) -->
+<div id="screen-checkin" class="screen-view hidden w-full min-h-screen custom-gradient-bg text-white flex flex-col p-3.5 sm:p-8 lg:p-10 justify-between">
+<!-- Screen Title Header -->
+<div class="flex items-center justify-between gap-2 sm:gap-3 mb-4 sm:mb-6">
+<button onclick="switchScreen('dashboard')" aria-label="Back" class="text-white hover:text-indigo-200 transition text-lg sm:text-2xl p-1 shrink-0">
+<i class="fa-solid fa-arrow-left"></i>
+</button>
+<h1 id="checkin-header-title" class="text-sm sm:text-3xl lg:text-4xl font-extrabold text-center tracking-tight leading-snug">
+Attendance Check-In | Room 406 | 23 Nov 26
+</h1>
+<div class="w-6 sm:w-8 shrink-0"></div>
+</div>
+<!-- Center Content Cards Grid -->
+<div class="max-w-5xl w-full mx-auto grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-8 my-auto">
+<!-- Left QR Scanner Frame Card -->
+<div class="bg-[#e6e5e5] rounded-[24px] sm:rounded-[32px] p-4 sm:p-8 text-slate-900 flex flex-col items-center justify-center space-y-3 sm:space-y-4 shadow-2xl">
+<h2 class="text-lg sm:text-2xl font-extrabold text-slate-900">Place QR Code Here</h2>
+<div class="bg-white rounded-[22px] sm:rounded-[28px] p-4 sm:p-6 w-full max-w-[260px] sm:max-w-xs flex flex-col items-center justify-center shadow-inner relative">
+<span class="text-base sm:text-xl font-black tracking-wider text-slate-900 uppercase mb-2">SCAN ME</span>
+<div id="qr-reader" onclick="cycleNextStudent()" title="Click to scan next student" class="w-40 h-40 sm:w-48 sm:h-48 border-4 border-slate-900 rounded-[20px] sm:rounded-[24px] flex flex-col items-center justify-center overflow-hidden cursor-pointer relative bg-black select-none">
+<span id="qr-placeholder-hint" class="text-xs font-bold text-white px-3 text-center">Starting Camera...</span>
+</div>
+</div>
+</div>
+<!-- Right Student Verification Card -->
+<div class="bg-[#e6e5e5] rounded-[24px] sm:rounded-[32px] p-4 sm:p-8 text-slate-900 flex flex-col items-center justify-center text-center space-y-3 sm:space-y-5 shadow-2xl">
+<div class="w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-black text-white flex items-center justify-center shadow-md">
+<i class="fa-solid fa-user text-2xl sm:text-4xl"></i>
+</div>
+<div class="space-y-1 sm:space-y-1.5">
+<h2 id="scanned-student-name" class="text-lg sm:text-2xl font-extrabold text-slate-900">Agnabo, John Rouel A.</h2>
+<p id="scanned-student-id" class="text-xs sm:text-sm font-semibold text-slate-800">Student ID: 2024-113675</p>
+<p id="scanned-student-course" class="text-xs sm:text-sm font-semibold text-slate-800">BS Information Technology</p>
+<p id="scanned-student-block" class="text-xs sm:text-sm font-semibold text-slate-800">Block: ICS-01-502P</p>
+<p id="scanned-student-meta" class="text-xs font-bold text-slate-600 pt-1">Recorded: 23 Nov 26 7:00AM</p>
+</div>
+<div id="verified-pill" class="bg-[#73e64d] text-white px-6 sm:px-7 py-1.5 sm:py-2 rounded-full text-sm sm:text-lg font-extrabold flex items-center gap-2 shadow-md">
+<span>Verified</span>
+<i class="fa-solid fa-circle-check"></i>
+</div>
+</div>
+</div>
+<!-- Bottom Control Action Buttons -->
+<div class="max-w-5xl w-full mx-auto grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-6 mt-5 sm:mt-8">
+<button onclick="handleCheckInAction('Present')" class="py-3 sm:py-3.5 px-6 rounded-full bg-[#1d39b8] hover:bg-blue-700 text-white font-bold text-sm sm:text-lg shadow-lg transition">
+Confirm Attendance
+</button>
+<button onclick="handleCheckInAction('Late')" class="py-3 sm:py-3.5 px-6 rounded-full bg-[#a6a6a6] hover:bg-slate-400 text-white font-bold text-sm sm:text-lg shadow-lg transition">
+Late
+</button>
+<button onclick="handleCheckInAction('Absent')" class="py-3 sm:py-3.5 px-6 rounded-full bg-[#ff2b2b] hover:bg-rose-600 text-white font-bold text-sm sm:text-lg shadow-lg transition">
+Absent
+</button>
+</div>
+</div>
+<!-- SCREEN 5: ATTENDANCE REPORT -->
+<div id="screen-reports" class="screen-view hidden w-full min-h-screen custom-gradient-bg text-white flex flex-col p-3.5 sm:p-8 lg:p-10 justify-between">
+<!-- Top Header & Search / Mini Calendar Trigger -->
+<div class="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3 sm:gap-4 mb-4 sm:mb-8 relative">
+<div class="flex items-center space-x-2.5 sm:space-x-4">
+<button onclick="switchScreen('dashboard')" aria-label="Back" class="text-white hover:text-indigo-200 transition text-lg sm:text-2xl p-1 shrink-0">
+<i class="fa-solid fa-arrow-left"></i>
+</button>
+<div>
+<h1 class="text-xl sm:text-4xl font-extrabold tracking-tight">Attendance Report</h1>
+<p id="report-selected-date-label" class="text-[11px] sm:text-sm font-semibold text-indigo-200 mt-0.5">Showing records for: All Dates (Latest)</p>
+</div>
+</div>
+<div class="relative w-full sm:w-80 lg:w-96">
+<div onclick="openReportCalendarPopover(event)" class="bg-white rounded-full w-full h-10 sm:h-12 flex items-center px-4 sm:px-5 shadow-md cursor-pointer">
+<input type="text" id="report-search-input" placeholder="Search or pick date..." onfocus="openReportCalendarPopover(event)" onclick="openReportCalendarPopover(event)" onkeyup="filterReportTable(this.value)" class="w-full bg-transparent text-slate-900 focus:outline-none text-xs sm:text-sm cursor-pointer">
+<i class="fa-regular fa-calendar-days text-slate-700 ml-2 text-base"></i>
+</div>
+<!-- Mini Calendar Popover -->
+<div id="report-calendar-popover" onclick="event.stopPropagation()" class="hidden fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-28 sm:top-auto sm:mt-2 w-auto sm:w-80 max-w-[94vw] bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 p-4 z-40 space-y-3">
+<div class="flex items-center justify-between">
+<button type="button" onclick="shiftCalendarMonth(-1)" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center font-bold">
+<i class="fa-solid fa-chevron-left text-xs"></i>
+</button>
+<span id="calendar-month-title" class="font-extrabold text-sm">November 2026</span>
+<button type="button" onclick="shiftCalendarMonth(1)" class="w-8 h-8 rounded-full hover:bg-slate-100 flex items-center justify-center font-bold">
+<i class="fa-solid fa-chevron-right text-xs"></i>
+</button>
+</div>
+<div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-500">
+<div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div>
+</div>
+<div id="calendar-days-grid" class="grid grid-cols-7 gap-1 text-center text-xs font-bold">
+<!-- Populated dynamically -->
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-slate-200 text-xs">
+<button type="button" onclick="selectReportDateFilter(null)" class="font-bold text-[#1d28c2] hover:underline">Show All / Latest</button>
+<button type="button" onclick="closeReportCalendarPopover()" class="font-bold text-slate-500 hover:text-slate-800">Done</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Metric Summary Cards -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-4 sm:mb-8">
+<!-- Present Card -->
+<div class="bg-white rounded-[20px] sm:rounded-[28px] p-3.5 sm:p-6 text-slate-900 flex items-center justify-between gap-2 shadow-lg">
+<div class="w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-[#00cc00] text-white flex items-center justify-center text-lg sm:text-2xl font-bold shadow-md shrink-0">
+<i class="fa-solid fa-check"></i>
+</div>
+<div class="text-right">
+<div class="text-sm sm:text-xl font-extrabold">Present</div>
+<div id="report-present-count" class="text-xl sm:text-4xl font-black">3</div>
+</div>
+</div>
+<!-- Late Card -->
+<div class="bg-white rounded-[20px] sm:rounded-[28px] p-3.5 sm:p-6 text-slate-900 flex items-center justify-between gap-2 shadow-lg">
+<div class="w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-[#e6b800] text-white flex items-center justify-center text-lg sm:text-2xl font-bold shadow-md shrink-0">
+<i class="fa-regular fa-clock"></i>
+</div>
+<div class="text-right">
+<div class="text-sm sm:text-xl font-extrabold">Late</div>
+<div id="report-late-count" class="text-xl sm:text-4xl font-black">0</div>
+</div>
+</div>
+<!-- Absent Card -->
+<div class="bg-white rounded-[20px] sm:rounded-[28px] p-3.5 sm:p-6 text-slate-900 flex items-center justify-between gap-2 shadow-lg">
+<div class="w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-[#ff0000] text-white flex items-center justify-center text-lg sm:text-2xl font-bold shadow-md shrink-0">
+<i class="fa-solid fa-xmark"></i>
+</div>
+<div class="text-right">
+<div class="text-sm sm:text-xl font-extrabold">Absent</div>
+<div id="report-absent-count" class="text-xl sm:text-4xl font-black">0</div>
+</div>
+</div>
+<!-- Rate Card -->
+<div class="bg-white rounded-[20px] sm:rounded-[28px] p-3.5 sm:p-6 text-slate-900 flex flex-col justify-center text-right shadow-lg">
+<div class="text-sm sm:text-xl font-extrabold">Rate</div>
+<div id="report-rate-val" class="text-xl sm:text-4xl font-black">100%</div>
+</div>
+</div>
+<!-- Table Section Card -->
+<div class="bg-white rounded-[20px] sm:rounded-[32px] overflow-x-auto text-slate-900 shadow-2xl flex-1 flex flex-col">
+<div class="min-w-[540px] sm:min-w-[620px]">
+<div class="bg-[#e4e4e4] px-4 sm:px-8 py-3 sm:py-4 font-bold text-xs sm:text-sm grid grid-cols-12 border-b border-slate-300">
+<div class="col-span-4">Student</div>
+<div class="col-span-2">ID</div>
+<div class="col-span-2">Room</div>
+<div class="col-span-2">Present Days</div>
+<div class="col-span-1">%</div>
+<div class="col-span-1 text-right">Status</div>
+</div>
+<div id="report-table-rows" class="divide-y divide-slate-200 overflow-y-auto max-h-72">
+<!-- Populated dynamically -->
+</div>
+</div>
+</div>
+</div>
+<!-- SCREEN 6: ATTENDANCE AI ASSISTANT / NLP ASSISTANT (MATCHING DESIGN) -->
+<div id="screen-assistant" class="screen-view hidden w-full min-h-screen custom-gradient-bg text-white flex flex-col p-3.5 sm:p-8 lg:p-10 justify-between">
+<div class="flex items-center justify-between gap-2 sm:gap-3 mb-4 sm:mb-6">
+<button onclick="switchScreen('dashboard')" aria-label="Back" class="text-white hover:text-indigo-200 transition text-lg sm:text-2xl p-1 shrink-0">
+<i class="fa-solid fa-arrow-left"></i>
+</button>
+<h1 class="text-lg sm:text-4xl font-extrabold text-center tracking-tight">
+Attendance AI Assistant
+</h1>
+<div class="w-6 sm:w-8 shrink-0"></div>
+</div>
+<!-- Main Gray Outer Chat Card -->
+<div class="max-w-5xl w-full mx-auto flex-1 flex flex-col justify-center my-1 sm:my-2">
+<div class="bg-[#e6e5e5] rounded-[24px] sm:rounded-[32px] p-3.5 sm:p-6 text-slate-900 shadow-xl w-full">
+<div id="ai-chat-card" class="bg-white rounded-[18px] sm:rounded-[22px] p-4 sm:p-8 min-h-[240px] sm:min-h-[300px] flex flex-col justify-between space-y-5 sm:space-y-6 shadow-inner">
+<!-- Initial Greeting State (Before User Asks a Question) -->
+<div id="ai-welcome-state" class="space-y-2 max-w-xl">
+<div class="font-extrabold text-xs sm:text-base text-slate-900">Assistant</div>
+<div id="ai-welcome-bubble" class="bg-[#e6e5e5] text-slate-900 font-medium text-xs sm:text-base px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl sm:rounded-full inline-block">
+Welcome, what can I do for you?
+</div>
+</div>
+<!-- Conversation State (Shown After User Sends a Question) -->
+<div id="ai-conversation-state" class="hidden flex-1 flex flex-col justify-between space-y-5 sm:space-y-6">
+<!-- User Bubble (Top Right) -->
+<div class="flex justify-end">
+<div id="ai-user-bubble" class="bg-[#cfd7e6] text-slate-900 font-medium text-xs sm:text-base px-4 sm:px-6 py-2.5 sm:py-3 rounded-2xl sm:rounded-full max-w-[85%] sm:max-w-md text-right"></div>
+</div>
+<!-- Assistant Bubble (Bottom Left) -->
+<div class="space-y-2 max-w-xl">
+<div class="font-extrabold text-xs sm:text-base text-slate-900">Assistant</div>
+<div id="ai-response-bubble" class="bg-[#e6e5e5] text-slate-900 font-medium text-xs sm:text-base px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl sm:rounded-full inline-block"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Input & Action Bar -->
+<div class="max-w-5xl w-full mx-auto bg-[#e6e5e5] rounded-full p-1.5 sm:p-2 flex items-center justify-between shadow-2xl mt-3.5 sm:mt-4">
+<input type="text" id="ai-custom-input" onkeypress="if(event.key==='Enter') sendCustomAiMessage()" placeholder="Type your command..." class="bg-white rounded-full px-3.5 sm:px-6 py-2 sm:py-3 text-slate-900 focus:outline-none flex-1 text-xs sm:text-base mr-2 sm:mr-3 min-w-0">
+<div class="bg-[#4b69d4] text-white rounded-full px-3.5 sm:px-6 py-2 sm:py-2.5 flex items-center space-x-3 sm:space-x-6 shrink-0 font-bold text-xs sm:text-base">
+<button onclick="sendCustomAiMessage()" class="hover:text-slate-200 transition">Send</button>
+<button id="ai-mic-btn" type="button" onclick="triggerMicInput()" class="hover:text-slate-200 transition flex items-center gap-1 sm:gap-1.5">
+<i id="ai-mic-icon" class="fa-solid fa-microphone text-xs"></i>
+<span>Mic</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- ADD STUDENT MODAL -->
+<div id="add-student-modal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+<div class="bg-white rounded-t-[28px] sm:rounded-[28px] max-w-md w-full p-5 sm:p-8 text-slate-900 shadow-2xl space-y-4 sm:space-y-5 max-h-[90vh] overflow-y-auto">
+<div class="flex items-center justify-between">
+<h2 class="text-lg sm:text-xl font-extrabold">Add Student</h2>
+<button type="button" onclick="closeAddStudentModal()" class="text-slate-500 hover:text-slate-900 text-xl p-1">
+<i class="fa-solid fa-xmark"></i>
+</button>
+</div>
+<form onsubmit="handleAddStudentSubmit(event)" class="space-y-3.5 sm:space-y-4">
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Room</label>
+<select id="new-student-room" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2] bg-white">
+<option value="Room 406">Room 406</option>
+<option value="Room 407">Room 407</option>
+<option value="Room 408">Room 408</option>
+<option value="Room 504">Room 504</option>
+<option value="Room 502P">Room 502P</option>
+</select>
+</div>
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Full Name</label>
+<input type="text" id="new-student-name" required placeholder="Dela Cruz, Juan M." class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Student ID / QR Code Value</label>
+<input type="text" id="new-student-id" required placeholder="2024-113678" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Course</label>
+<input type="text" id="new-student-course" required value="BSIT" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Block</label>
+<input type="text" id="new-student-block" value="ICS-01-502P" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+</div>
+<div class="flex justify-end gap-3 pt-2">
+<button type="button" onclick="closeAddStudentModal()" class="px-5 py-2.5 rounded-full bg-slate-200 text-slate-800 font-bold text-sm">
+Cancel
+</button>
+<button type="submit" class="px-6 py-2.5 rounded-full bg-[#1d28c2] text-white font-bold text-sm shadow">
+Save Student
+</button>
+</div>
+</form>
+</div>
+</div>
+<!-- EDIT STUDENT MODAL -->
+<div id="edit-student-modal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4">
+<div class="bg-white rounded-t-[28px] sm:rounded-[28px] max-w-md w-full p-5 sm:p-8 text-slate-900 shadow-2xl space-y-4 sm:space-y-5 max-h-[90vh] overflow-y-auto">
+<div class="flex items-center justify-between">
+<h2 class="text-lg sm:text-xl font-extrabold">Edit Student Info</h2>
+<button type="button" onclick="closeEditStudentModal()" class="text-slate-500 hover:text-slate-900 text-xl p-1">
+<i class="fa-solid fa-xmark"></i>
+</button>
+</div>
+<form onsubmit="handleEditStudentSubmit(event)" class="space-y-3.5 sm:space-y-4">
+<input type="hidden" id="edit-student-index">
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Full Name</label>
+<input type="text" id="edit-student-name" required class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Student ID</label>
+<input type="text" id="edit-student-id" required class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Course</label>
+<input type="text" id="edit-student-course" required class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Block</label>
+<input type="text" id="edit-student-block" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+</div>
+<div class="grid grid-cols-2 gap-3">
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Room</label>
+<select id="edit-student-room" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2] bg-white">
+<option value="Room 406">Room 406</option>
+<option value="Room 407">Room 407</option>
+<option value="Room 408">Room 408</option>
+<option value="Room 504">Room 504</option>
+<option value="Room 502P">Room 502P</option>
+</select>
+</div>
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Time-In</label>
+<input type="text" id="edit-student-timein" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+</div>
+</div>
+<div>
+<label class="block text-xs font-bold uppercase text-slate-700 mb-1">Status</label>
+<select id="edit-student-status" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2] bg-white">
+<option value="Present">Present</option>
+<option value="Late">Late</option>
+<option value="Absent">Absent</option>
+</select>
+</div>
+<div class="flex justify-end gap-3 pt-2">
+<button type="button" onclick="closeEditStudentModal()" class="px-5 py-2.5 rounded-full bg-slate-200 text-slate-800 font-bold text-sm">
+Cancel
+</button>
+<button type="submit" class="px-6 py-2.5 rounded-full bg-[#1d28c2] text-white font-bold text-sm shadow">
+Save Changes
+</button>
+</div>
+</form>
+</div>
+</div>
+<!-- STUDENT QR CODE GENERATOR MODAL -->
+<div id="student-qr-modal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+<div class="bg-white rounded-[28px] max-w-sm w-full p-5 sm:p-8 text-slate-900 shadow-2xl space-y-4 sm:space-y-5 text-center">
+<div class="flex items-center justify-between">
+<h2 class="text-base sm:text-lg font-extrabold">Student ID QR Code</h2>
+<button type="button" onclick="closeStudentQrModal()" class="text-slate-500 hover:text-slate-900 text-xl p-1">
+<i class="fa-solid fa-xmark"></i>
+</button>
+</div>
+<div class="bg-slate-100 rounded-2xl p-4 sm:p-5 flex flex-col items-center justify-center space-y-3 border border-slate-200">
+<div id="student-qr-canvas" class="bg-white p-3 rounded-2xl shadow-sm"></div>
+<div class="space-y-0.5">
+<div id="qr-modal-student-name" class="font-extrabold text-sm sm:text-base text-slate-900"></div>
+<div id="qr-modal-student-id" class="text-xs font-bold text-slate-600"></div>
+<div id="qr-modal-student-meta" class="text-[11px] font-semibold text-slate-500"></div>
+</div>
+</div>
+<div class="flex justify-center gap-3 pt-1">
+<button type="button" onclick="closeStudentQrModal()" class="px-5 py-2.5 rounded-full bg-slate-200 text-slate-800 font-bold text-xs sm:text-sm">
+Close
+</button>
+<button type="button" onclick="downloadStudentQr()" class="px-5 sm:px-6 py-2.5 rounded-full bg-[#1d28c2] text-white font-bold text-xs sm:text-sm shadow flex items-center gap-2">
+<i class="fa-solid fa-download"></i>
+<span>Download QR</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- JAVASCRIPT CONTROLLER -->
+<script>
+const STORAGE_KEY = 'ram_attendance_students_v7';
+const HISTORY_STORAGE_KEY = 'ram_attendance_history_v1';
+const USERS_STORAGE_KEY = 'ram_attendance_users_v3';
+const SESSION_STORAGE_KEY = 'ram_attendance_active_session_v1';
+const STUDENT_PROFILES_STORAGE_KEY = 'ram_attendance_student_portal_profiles_v1';
+
+function getDetectedDateLabel(dateObj = new Date()) {
+  const day = String(dateObj.getDate()).padStart(2, '0');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[dateObj.getMonth()];
+  const year = String(dateObj.getFullYear()).slice(-2);
+  return `${day} ${month} ${year}`;
+}
+
+function getIsoDateKey(dateObj = new Date()) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getDetectedFullDateText() {
+  return new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
+  });
+}
+
+const defaultStudentsData = [
+  { name: "Agnabo, John Rouel A.", id: "2024-113675", course: "BSIT", block: "ICS-01-502P", timeIn: "7:00AM", dateRecorded: getDetectedDateLabel(), dateKey: getIsoDateKey(), status: "Present", room: "Room 406", presentDays: 20, absentCount: 0, pct: "100%", checkedInToday: true },
+  { name: "Lucero, Elyza Melizze V.", id: "2024-113676", course: "BSIT", block: "ICS-01-502P", timeIn: "7:00AM", dateRecorded: getDetectedDateLabel(), dateKey: getIsoDateKey(), status: "Present", room: "Room 406", presentDays: 20, absentCount: 0, pct: "100%", checkedInToday: true },
+  { name: "Yamco, Cristina Aaliyah A.", id: "2024-113677", course: "BSIT", block: "ICS-01-502P", timeIn: "7:00AM", dateRecorded: getDetectedDateLabel(), dateKey: getIsoDateKey(), status: "Present", room: "Room 406", presentDays: 20, absentCount: 0, pct: "100%", checkedInToday: true }
+];
+
+function loadLocalStudents() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(defaultStudentsData));
+}
+
+function saveLocalStudents() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(studentsData));
+  } catch (e) {}
+}
+
+function loadAttendanceHistory() {
+  try {
+    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(defaultStudentsData));
+}
+
+function saveAttendanceHistory() {
+  try {
+    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(attendanceHistory));
+  } catch (e) {}
+}
+
+function recordHistorySnapshot(student) {
+  if (!student) return;
+  const dKey = student.dateKey || getIsoDateKey();
+  const dLabel = student.dateRecorded || getDetectedDateLabel();
+  const entry = {
+    name: student.name,
+    id: student.id,
+    course: student.course,
+    block: student.block || 'ICS-01-502P',
+    timeIn: student.timeIn || '--:--',
+    dateRecorded: dLabel,
+    dateKey: dKey,
+    status: student.status,
+    room: normalizeRoomName(student.room),
+    presentDays: Number(student.presentDays) || 0,
+    absentCount: Number(student.absentCount) || 0,
+    pct: student.pct || '100%'
+  };
+  const existingIdx = attendanceHistory.findIndex(
+    h => h.id === entry.id && normalizeRoomName(h.room).toLowerCase() === entry.room.toLowerCase() && h.dateKey === dKey
+  );
+  if (existingIdx >= 0) {
+    attendanceHistory[existingIdx] = entry;
+  } else {
+    attendanceHistory.push(entry);
+  }
+  saveAttendanceHistory();
+}
+
+function loadLocalUsers() {
+  try {
+    const raw = localStorage.getItem(USERS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return [];
+}
+
+function saveLocalUsers(users) {
+  try {
+    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+  } catch (e) {}
+}
+
+function loadStudentPortalProfiles() {
+  try {
+    const raw = localStorage.getItem(STUDENT_PROFILES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {}
+  return {};
+}
+
+function saveStudentPortalProfiles(profiles) {
+  try {
+    localStorage.setItem(STUDENT_PROFILES_STORAGE_KEY, JSON.stringify(profiles));
+  } catch (e) {}
+}
+
+function setSignupRole(role) {
+  const chosen = role === 'student' ? 'student' : 'prof';
+  const inputEl = document.getElementById('signup-role');
+  const studentBtn = document.getElementById('role-btn-student');
+  const profBtn = document.getElementById('role-btn-prof');
+  if (inputEl) inputEl.value = chosen;
+  if (studentBtn) {
+    studentBtn.className = chosen === 'student'
+      ? 'px-3.5 py-1 rounded-full text-xs font-extrabold border border-slate-900 bg-[#1f29c7] text-white transition'
+      : 'px-3.5 py-1 rounded-full text-xs font-extrabold border border-slate-900 bg-white text-slate-900 transition';
+  }
+  if (profBtn) {
+    profBtn.className = chosen === 'prof'
+      ? 'px-3.5 py-1 rounded-full text-xs font-extrabold border border-slate-900 bg-[#1f29c7] text-white transition'
+      : 'px-3.5 py-1 rounded-full text-xs font-extrabold border border-slate-900 bg-white text-slate-900 transition';
+  }
+}
+
+function renderPortalQrCard(profile) {
+  const nameEl = document.getElementById('portal-display-name');
+  const idEl = document.getElementById('portal-display-id');
+  const courseEl = document.getElementById('portal-display-course');
+  const blockEl = document.getElementById('portal-display-block');
+  const qrContainer = document.getElementById('my-portal-qr-canvas');
+  if (!nameEl || !idEl || !courseEl || !blockEl || !qrContainer) return;
+
+  const fullName = (profile && profile.fullName) ? profile.fullName.trim() : '';
+  const studentNo = (profile && profile.studentNo) ? profile.studentNo.trim() : '';
+  const course = (profile && profile.course) ? profile.course.trim() : '';
+  const blockCode = (profile && profile.blockCode) ? profile.blockCode.trim().toUpperCase() : '';
+
+  if (!fullName && !studentNo) {
+    nameEl.innerText = 'No Name Yet';
+    idEl.innerText = 'ID: --';
+    courseEl.innerText = 'Course: --';
+    blockEl.innerText = 'Block: --';
+    qrContainer.innerHTML = '<span class="text-[11px] font-semibold text-slate-400">QR Preview</span>';
+    return;
+  }
+
+  nameEl.innerText = fullName || `Student ${studentNo}`;
+  idEl.innerText = `ID: ${studentNo || '--'}`;
+  courseEl.innerText = `Course: ${course || 'BSIT'}`;
+  blockEl.innerText = `Block: ${blockCode || 'ICS-01-502P'}`;
+
+  qrContainer.innerHTML = '';
+  const qrPayload = JSON.stringify({
+    student_no: studentNo,
+    full_name: fullName || `Student ${studentNo}`,
+    course: course || 'BSIT',
+    block_code: blockCode || 'ICS-01-502P'
+  });
+
+  if (typeof QRCode === 'function') {
+    new QRCode(qrContainer, {
+      text: qrPayload,
+      width: 148,
+      height: 148,
+      colorDark: '#0f172a',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  } else {
+    qrContainer.innerHTML = '<div class="text-[11px] font-bold text-rose-600 p-2 text-center">QR library unavailable</div>';
+  }
+}
+
+function hydrateStudentPortalFromSession() {
+  const sessionUser = getActiveSessionUser();
+  const profiles = loadStudentPortalProfiles();
+  const key = (sessionUser && sessionUser.email) ? sessionUser.email.toLowerCase() : '_default';
+  const saved = profiles[key] || {
+    fullName: (sessionUser && sessionUser.fullName) || '',
+    studentNo: '',
+    course: 'BSIT',
+    blockCode: ''
+  };
+  const nameInput = document.getElementById('portal-student-name');
+  const idInput = document.getElementById('portal-student-id');
+  const courseInput = document.getElementById('portal-student-course');
+  const blockInput = document.getElementById('portal-student-block');
+  if (nameInput) nameInput.value = saved.fullName || '';
+  if (idInput) idInput.value = saved.studentNo || '';
+  if (courseInput) courseInput.value = saved.course || 'BSIT';
+  if (blockInput) blockInput.value = saved.blockCode || '';
+
+  if (saved.studentNo || saved.fullName) {
+    renderPortalQrCard(saved);
+  } else {
+    renderPortalQrCard(null);
+  }
+}
+
+async function handleStudentPortalSubmit(e) {
+  e.preventDefault();
+  const fullName = document.getElementById('portal-student-name').value.trim();
+  const studentNo = document.getElementById('portal-student-id').value.trim();
+  const course = document.getElementById('portal-student-course').value.trim() || 'BSIT';
+  const blockCode = document.getElementById('portal-student-block').value.trim().toUpperCase() || 'ICS-01-502P';
+  if (!fullName || !studentNo) return;
+
+  const profileData = { fullName, studentNo, course, blockCode };
+  const sessionUser = getActiveSessionUser();
+  const key = (sessionUser && sessionUser.email) ? sessionUser.email.toLowerCase() : '_default';
+  const profiles = loadStudentPortalProfiles();
+  profiles[key] = profileData;
+  saveStudentPortalProfiles(profiles);
+
+  renderPortalQrCard(profileData);
+}
+
+function downloadPortalQr() {
+  const qrContainer = document.getElementById('my-portal-qr-canvas');
+  const canvas = qrContainer ? qrContainer.querySelector('canvas') : null;
+  const img = qrContainer ? qrContainer.querySelector('img') : null;
+  const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+  if (!dataUrl) return;
+  const idVal = (document.getElementById('portal-student-id') && document.getElementById('portal-student-id').value.trim()) || 'student';
+  const safeId = idVal.replace(/[^a-z0-9_-]/gi, '_');
+  const link = document.createElement('a');
+  link.download = `QR_${safeId}.png`;
+  link.href = dataUrl;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function setActiveSessionUser(userObj) {
+  try {
+    if (userObj) {
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(userObj));
+    } else {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+    }
+  } catch (e) {}
+  const profEl = document.getElementById('dashboard-prof-name');
+  if (profEl) {
+    profEl.innerText = userObj && userObj.fullName ? userObj.fullName : 'User';
+  }
+}
+
+function getActiveSessionUser() {
+  try {
+    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return null;
+}
+
+function logoutCurrentUser() {
+  setActiveSessionUser(null);
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-password').value = '';
+  switchScreen('login');
+}
+
+function inferDisplayNameFromEmail(email) {
+  const localPart = (email || '').split('@')[0] || 'User';
+  return localPart
+    .replace(/[._-]+/g, ' ')
+    .replace(/\b\w/g, ch => ch.toUpperCase())
+    .trim() || 'User';
+}
+
+function formatTimeFromIso(isoStr) {
+  if (!isoStr) return '--:--';
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return String(isoStr);
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function parseDateKeyFromLabel(label) {
+  if (!label) return getIsoDateKey();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(label)) return label;
+  const parsed = new Date(label);
+  if (!Number.isNaN(parsed.getTime())) return getIsoDateKey(parsed);
+  return getIsoDateKey();
+}
+
+async function syncFromSupabaseBackend() {
+  try {
+    const res = await fetch('/api/students');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || !data.ok || !Array.isArray(data.students) || data.students.length === 0) return;
+
+    const attendanceRows = Array.isArray(data.attendance) ? data.attendance : [];
+    const latestAttByStudent = new Map();
+    attendanceRows.forEach(att => {
+      const sno = String(att.student_no || '').trim();
+      if (!sno) return;
+      const dKey = parseDateKeyFromLabel(att.recorded_date);
+      const dLabel = att.recorded_date || getDetectedDateLabel();
+      const tin = att.time_in ? formatTimeFromIso(att.time_in) : '--:--';
+      const rec = {
+        student_no: sno,
+        room_code: normalizeRoomName(att.room_code || 'Room 406'),
+        status: att.status || 'Present',
+        timeIn: tin,
+        dateRecorded: dLabel,
+        dateKey: dKey
+      };
+      latestAttByStudent.set(sno, rec);
+    });
+
+    const merged = data.students.map(st => {
+      const sno = String(st.student_no || '').trim();
+      const att = latestAttByStudent.get(sno);
+      const roomName = normalizeRoomName((att && att.room_code) || st.room_code || 'Room 406');
+      const statusVal = (att && att.status) || 'Absent';
+      const isPresentOrLate = statusVal === 'Present' || statusVal === 'Late';
+      const presentCount = attendanceRows.filter(
+        a => String(a.student_no || '').trim() === sno && (a.status === 'Present' || a.status === 'Late')
+      ).length;
+      const absentCount = attendanceRows.filter(
+        a => String(a.student_no || '').trim() === sno && a.status === 'Absent'
+      ).length;
+
+      return {
+        name: st.full_name || sno,
+        id: sno,
+        course: st.course || 'BSIT',
+        block: st.block_code || 'ICS-01-502P',
+        timeIn: att ? att.timeIn : '--:--',
+        dateRecorded: att ? att.dateRecorded : getDetectedDateLabel(),
+        dateKey: att ? att.dateKey : getIsoDateKey(),
+        status: statusVal,
+        room: roomName,
+        presentDays: presentCount,
+        absentCount: absentCount,
+        pct: isPresentOrLate ? '100%' : '0%',
+        checkedInToday: isPresentOrLate
+      };
+    });
+
+    studentsData = merged;
+    attendanceRows.forEach(att => {
+      const sno = String(att.student_no || '').trim();
+      const stMatch = merged.find(m => m.id === sno);
+      recordHistorySnapshot({
+        name: stMatch ? stMatch.name : sno,
+        id: sno,
+        course: stMatch ? stMatch.course : 'BSIT',
+        block: stMatch ? stMatch.block : 'ICS-01-502P',
+        timeIn: att.time_in ? formatTimeFromIso(att.time_in) : '--:--',
+        dateRecorded: att.recorded_date || getDetectedDateLabel(),
+        dateKey: parseDateKeyFromLabel(att.recorded_date),
+        status: att.status || 'Present',
+        room: normalizeRoomName(att.room_code || (stMatch && stMatch.room) || 'Room 406'),
+        presentDays: stMatch ? stMatch.presentDays : 0,
+        absentCount: stMatch ? stMatch.absentCount : 0,
+        pct: stMatch ? stMatch.pct : '0%'
+      });
+    });
+
+    renderAllViews();
+    syncScannedStudentCard(false);
+  } catch (err) {}
+}
+
+let studentsData = loadLocalStudents();
+let attendanceHistory = loadAttendanceHistory();
+let activeRoom = "Room 406";
+let scannedIndex = 0;
+let qrScannerInstance = null;
+let qrScannerRunning = false;
+let qrScannerStarting = false;
+let rawCameraStream = null;
+let qrDecodeTimer = null;
+let activeRecognition = null;
+let isListeningMic = false;
+let selectedReportDateKey = null;
+let calendarViewDate = new Date();
+let lastScannedCode = "";
+let lastScannedAt = 0;
+let currentQrModalStudent = null;
+
+function resetAiAssistantGreeting() {
+  const welcomeEl = document.getElementById('ai-welcome-state');
+  const convEl = document.getElementById('ai-conversation-state');
+  if (welcomeEl) welcomeEl.classList.remove('hidden');
+  if (convEl) convEl.classList.add('hidden');
+}
+
+function updateCheckInHeader() {
+  const headerEl = document.getElementById('checkin-header-title');
+  if (headerEl) {
+    headerEl.innerText = `Attendance Check-In | ${activeRoom} | ${getDetectedDateLabel()}`;
+  }
+}
+
+function normalizeRoomName(r) {
+  if (!r) return 'Room 406';
+  if (r === 'E406') return 'Room 406';
+  return r;
+}
+
+function getStudentsForRoom(roomName) {
+  const target = normalizeRoomName(roomName).toLowerCase();
+  return studentsData.filter(s => normalizeRoomName(s.room).toLowerCase() === target);
+}
+
+function getStatusBadgeClass(status) {
+  if (status === 'Late') return 'bg-[#ff9933] text-white';
+  if (status === 'Absent' || status === 'Invalid') return 'bg-[#ff3333] text-white';
+  return 'bg-[#73e64d] text-white';
+}
+
+function applyStatusToStudent(student, chosenStatus, recordTime = true) {
+  if (!student) return;
+  const prevWasPresent = student.status === 'Present' || student.status === 'Late';
+  student.status = chosenStatus;
+  student.room = activeRoom;
+  student.dateRecorded = getDetectedDateLabel();
+  student.dateKey = getIsoDateKey();
+
+  if (chosenStatus === 'Present' || chosenStatus === 'Late') {
+    if (recordTime) {
+      student.timeIn = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    if (!prevWasPresent && !student.checkedInToday) {
+      student.presentDays = (Number(student.presentDays) || 0) + 1;
+    }
+    student.checkedInToday = true;
+  } else if (chosenStatus === 'Absent') {
+    if (prevWasPresent && Number(student.presentDays) > 0) {
+      student.presentDays = Number(student.presentDays) - 1;
+    }
+    student.absentCount = (Number(student.absentCount) || 0) + 1;
+    student.checkedInToday = false;
+    if (recordTime) {
+      student.timeIn = '--:--';
+    }
+  }
+  recordHistorySnapshot(student);
+}
+
+function cycleRowStatus(studentId, roomName) {
+  const target = studentsData.find(
+    s => s.id === studentId && normalizeRoomName(s.room).toLowerCase() === normalizeRoomName(roomName).toLowerCase()
+  );
+  if (!target) return;
+  const order = ['Present', 'Late', 'Absent'];
+  const nextStatus = order[(order.indexOf(target.status) + 1) % order.length];
+  applyStatusToStudent(target, nextStatus, true);
+  renderAllViews();
+  syncScannedStudentCard(false);
+  persistCheckInToBackend(target, nextStatus);
+}
+
+function toggleNotificationsPanel(e) {
+  e.stopPropagation();
+  const pop = document.getElementById('notifications-popover');
+  if (!pop) return;
+  renderNotificationsList();
+  pop.classList.toggle('hidden');
+}
+
+function closeNotificationsPanel() {
+  const pop = document.getElementById('notifications-popover');
+  if (pop) pop.classList.add('hidden');
+}
+
+function renderNotificationsList() {
+  const listEl = document.getElementById('notifications-list');
+  const badgeEl = document.getElementById('notif-badge-count');
+  if (!listEl) return;
+  const alerts = [];
+  studentsData.forEach(s => {
+    const absCount = Number(s.absentCount) || (s.status === 'Absent' ? 1 : 0);
+    if (absCount >= 2 || s.status === 'Absent') {
+      alerts.push({
+        type: 'Frequent Absence Alert',
+        text: `${s.name} (${s.id}) in ${s.room} has ${absCount} absence(s). Status: ${s.status}.`,
+        tone: 'border-rose-400 bg-rose-50 text-rose-900'
+      });
+    } else if (s.status === 'Late') {
+      alerts.push({
+        type: 'Late Check-In Notice',
+        text: `${s.name} (${s.id}) checked in Late at ${s.timeIn} (${s.room}).`,
+        tone: 'border-amber-400 bg-amber-50 text-amber-900'
+      });
+    }
+  });
+  if (alerts.length === 0) {
+    alerts.push({
+      type: 'System Status',
+      text: 'No frequent absence alerts right now. All monitored records are up to date.',
+      tone: 'border-emerald-300 bg-emerald-50 text-emerald-900'
+    });
+  }
+  if (badgeEl) {
+    const urgentCount = studentsData.filter(s => (Number(s.absentCount) || 0) >= 2 || s.status === 'Absent').length;
+    if (urgentCount > 0) {
+      badgeEl.innerText = urgentCount;
+      badgeEl.classList.remove('hidden');
+    } else {
+      badgeEl.classList.add('hidden');
+    }
+  }
+  listEl.innerHTML = alerts.map(a => `
+    <div class="p-2.5 rounded-xl border ${a.tone}">
+      <div class="font-extrabold text-[11px] uppercase tracking-wide">${a.type}</div>
+      <div class="mt-0.5 leading-snug font-medium">${a.text}</div>
+    </div>
+  `).join('');
+}
+
+function switchScreen(screenId) {
+  const sessionUser = getActiveSessionUser();
+  const isStudentSession = sessionUser && sessionUser.role === 'student';
+  const profOnlyScreens = new Set(['dashboard', 'checkin', 'reports', 'assistant']);
+
+  if (isStudentSession && profOnlyScreens.has(screenId)) {
+    screenId = 'student-portal';
+  }
+
+  closeNotificationsPanel();
+  closeReportCalendarPopover();
+  if (screenId !== 'checkin' && (qrScannerRunning || qrScannerStarting || rawCameraStream)) {
+    stopQrScanner();
+  }
+  document.querySelectorAll('.screen-view').forEach(s => s.classList.add('hidden'));
+  const target = document.getElementById('screen-' + screenId);
+  if (target) {
+    target.classList.remove('hidden');
+    if (screenId === 'student-portal') {
+      hydrateStudentPortalFromSession();
+    } else if (screenId === 'checkin') {
+      updateCheckInHeader();
+      scannedIndex = 0;
+      syncScannedStudentCard(false);
+      startQrScanner();
+    } else if (screenId === 'assistant') {
+      resetAiAssistantGreeting();
+    } else if (screenId === 'dashboard' || screenId === 'reports') {
+      const profEl = document.getElementById('dashboard-prof-name');
+      if (profEl) {
+        profEl.innerText = sessionUser && sessionUser.fullName ? sessionUser.fullName : 'User';
+      }
+      renderAllViews();
+      syncFromSupabaseBackend();
+    }
+    window.scrollTo(0, 0);
+  }
+}
+
+async function handleSignUp(e) {
+  e.preventDefault();
+  const fullName = document.getElementById('signup-name').value.trim();
+  const email = document.getElementById('signup-email').value.trim();
+  const password = document.getElementById('signup-password').value;
+  const roleInput = document.getElementById('signup-role');
+  const role = (roleInput && roleInput.value === 'student') ? 'student' : 'prof';
+  if (!fullName || !email || !password) return;
+
+  const users = loadLocalUsers();
+  const normalizedEmail = email.toLowerCase();
+  const idx = users.findIndex(u => u.email.toLowerCase() === normalizedEmail);
+  const newUser = { fullName, email, password, role };
+  if (idx >= 0) {
+    users[idx] = newUser;
+  } else {
+    users.push(newUser);
+  }
+  saveLocalUsers(users);
+
+  try {
+    await fetch('/api/auth.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'signup',
+        full_name: fullName,
+        email: email,
+        password: password,
+        role: role
+      })
+    });
+  } catch (err) {}
+
+  e.target.reset();
+  setSignupRole('prof');
+
+  if (role === 'student') {
+    setActiveSessionUser({ fullName, email, role: 'student' });
+    const profiles = loadStudentPortalProfiles();
+    if (!profiles[normalizedEmail]) {
+      profiles[normalizedEmail] = { fullName, studentNo: '', course: 'BSIT', blockCode: '' };
+      saveStudentPortalProfiles(profiles);
+    }
+    switchScreen('student-portal');
+    return;
+  }
+
+  document.getElementById('login-email').value = email;
+  document.getElementById('login-password').value = '';
+  alert(`Account created for ${fullName}! Please Sign In using your email and password.`);
+  switchScreen('login');
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  if (!email || !password) return;
+
+  const normalizedEmail = email.toLowerCase();
+  const users = loadLocalUsers();
+  const foundLocal = users.find(u => u.email.toLowerCase() === normalizedEmail);
+  if (foundLocal) {
+    if (foundLocal.password !== password) {
+      alert('Incorrect password for this account.');
+      return;
+    }
+    const role = foundLocal.role === 'student' ? 'student' : 'prof';
+    setActiveSessionUser({ fullName: foundLocal.fullName, email: foundLocal.email, role });
+    try {
+      await fetch('/api/auth.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'login',
+          email: foundLocal.email,
+          password: password,
+          role: role
+        })
+      });
+    } catch (err) {}
+    switchScreen(role === 'student' ? 'student-portal' : 'dashboard');
+    return;
+  }
+
+  let backendUser = null;
+  let backendChecked = false;
+  try {
+    const res = await fetch('/api/auth.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'login',
+        email: email,
+        password: password
+      })
+    });
+    const data = await res.json();
+    backendChecked = true;
+    if (res.ok && data && data.ok && data.user && data.user.email) {
+      backendUser = {
+        fullName: (data.user.full_name || data.user.fullName || inferDisplayNameFromEmail(email)).trim(),
+        email: data.user.email,
+        password: password,
+        role: data.user.role === 'student' ? 'student' : 'prof'
+      };
+    } else {
+      alert((data && (data.detail || data.message)) || 'Invalid email or password.');
+      return;
+    }
+  } catch (err) {}
+
+  if (backendUser) {
+    users.push(backendUser);
+    saveLocalUsers(users);
+    setActiveSessionUser({ fullName: backendUser.fullName, email: backendUser.email, role: backendUser.role });
+    switchScreen(backendUser.role === 'student' ? 'student-portal' : 'dashboard');
+    return;
+  }
+
+  if (!backendChecked) {
+    alert('No account found with that email in this browser. Please Sign Up first so your name and account are saved.');
+  }
+}
+
+function selectActiveRoom(roomName) {
+  activeRoom = roomName;
+  scannedIndex = 0;
+  document.getElementById('active-room-display-title').innerText = roomName.toUpperCase();
+  updateCheckInHeader();
+  document.querySelectorAll('.room-option').forEach(el => {
+    if (el.innerText.trim() === roomName) {
+      el.className = "room-option bg-[#cfd7e6] text-slate-900 font-bold py-2 sm:py-2.5 px-4 sm:px-5 rounded-full cursor-pointer transition text-xs sm:text-base text-center sm:text-left";
+    } else {
+      el.className = "room-option hover:bg-slate-100 text-slate-900 font-bold py-2 sm:py-2.5 px-4 sm:px-5 rounded-full cursor-pointer transition text-xs sm:text-base text-center sm:text-left";
+    }
+  });
+  renderAllViews();
+  syncScannedStudentCard(false);
+}
+
+function renderDashboardTable(dataList) {
+  const container = document.getElementById('student-table-rows');
+  if (!container) return;
+  if (!dataList.length) {
+    container.innerHTML = `<div class="px-6 py-6 text-center text-xs sm:text-sm font-semibold text-slate-500">No students in ${activeRoom} yet.</div>`;
+    return;
+  }
+  container.innerHTML = dataList.map(s => {
+    const globalIndex = studentsData.indexOf(s);
+    return `
+      <div class="px-4 sm:px-6 py-3 sm:py-3.5 grid grid-cols-12 items-center text-xs sm:text-sm font-semibold text-slate-900">
+        <div class="col-span-4 flex items-center space-x-2 sm:space-x-2.5 pr-2">
+          <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-black text-white flex items-center justify-center text-[10px] sm:text-xs shrink-0">
+            <i class="fa-solid fa-user"></i>
+          </div>
+          <span class="truncate">${s.name}</span>
+        </div>
+        <div class="col-span-2 text-slate-800">${s.id}</div>
+        <div class="col-span-2 text-slate-800">${s.course}</div>
+        <div class="col-span-1 text-slate-800">${s.timeIn}</div>
+        <div class="col-span-3 text-right flex items-center justify-end gap-1.5 sm:gap-2">
+          <button type="button" onclick="cycleRowStatus('${s.id.replace(/'/g, "\\'")}', '${normalizeRoomName(s.room).replace(/'/g, "\\'")}')" class="${getStatusBadgeClass(s.status)} px-3 sm:px-5 py-1 rounded-full text-[11px] sm:text-xs font-bold inline-block shadow-sm cursor-pointer">
+            ${s.status}
+          </button>
+          <button type="button" onclick="openStudentQrModal(${globalIndex})" title="Show Student QR Code" class="w-7 h-7 rounded-full bg-indigo-100 hover:bg-indigo-200 text-[#1d28c2] flex items-center justify-center text-xs transition shrink-0">
+            <i class="fa-solid fa-qrcode"></i>
+          </button>
+          <button type="button" onclick="openEditStudentModal(${globalIndex})" title="Edit Student Info" class="w-7 h-7 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-800 flex items-center justify-center text-xs transition shrink-0">
+            <i class="fa-solid fa-pen"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openStudentQrModal(index) {
+  const student = studentsData[index];
+  if (!student) return;
+  currentQrModalStudent = student;
+  document.getElementById('qr-modal-student-name').innerText = student.name;
+  document.getElementById('qr-modal-student-id').innerText = `Student ID: ${student.id}`;
+  document.getElementById('qr-modal-student-meta').innerText = `${student.course || 'BSIT'} • ${student.block || 'ICS-01-502P'} • ${student.room}`;
+  const qrContainer = document.getElementById('student-qr-canvas');
+  qrContainer.innerHTML = '';
+  const qrPayload = JSON.stringify({
+    student_no: student.id,
+    full_name: student.name,
+    course: student.course || 'BSIT',
+    block_code: student.block || 'ICS-01-502P'
+  });
+  if (typeof QRCode === 'function') {
+    new QRCode(qrContainer, {
+      text: qrPayload,
+      width: 210,
+      height: 210,
+      colorDark: '#0f172a',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  } else {
+    qrContainer.innerHTML = '<div class="text-xs font-bold text-rose-600 p-4">QR library failed to load. Check internet connection.</div>';
+  }
+  document.getElementById('student-qr-modal').classList.remove('hidden');
+}
+
+function closeStudentQrModal() {
+  document.getElementById('student-qr-modal').classList.add('hidden');
+  currentQrModalStudent = null;
+}
+
+function downloadStudentQr() {
+  if (!currentQrModalStudent) return;
+  const qrContainer = document.getElementById('student-qr-canvas');
+  const canvas = qrContainer ? qrContainer.querySelector('canvas') : null;
+  const img = qrContainer ? qrContainer.querySelector('img') : null;
+  const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+  if (!dataUrl) return;
+  const link = document.createElement('a');
+  const safeId = String(currentQrModalStudent.id || 'student').replace(/[^a-z0-9_-]/gi, '_');
+  link.download = `QR_${safeId}.png`;
+  link.href = dataUrl;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+function renderReportTable(dataList) {
+  const container = document.getElementById('report-table-rows');
+  if (!container) return;
+  if (!dataList.length) {
+    container.innerHTML = '<div class="px-6 py-6 text-center text-xs sm:text-sm font-semibold text-slate-500">No attendance records found for this filter.</div>';
+    return;
+  }
+  container.innerHTML = dataList.map(s => `
+    <div class="px-4 sm:px-8 py-3 sm:py-3.5 grid grid-cols-12 items-center text-xs sm:text-sm font-semibold text-slate-900">
+      <div class="col-span-4 flex items-center space-x-2 sm:space-x-2.5 pr-2">
+        <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-black text-white flex items-center justify-center text-[10px] sm:text-xs shrink-0">
+          <i class="fa-solid fa-user"></i>
+        </div>
+        <span class="truncate">${s.name}</span>
+      </div>
+      <div class="col-span-2 text-slate-800">${s.id}</div>
+      <div class="col-span-2 text-slate-800">${s.room}</div>
+      <div class="col-span-2 text-slate-800 pl-3">${s.presentDays}</div>
+      <div class="col-span-1 text-slate-800">${s.pct}</div>
+      <div class="col-span-1 text-right">
+        <span class="${getStatusBadgeClass(s.status)} px-2.5 sm:px-4 py-1 rounded-full text-[11px] sm:text-xs font-bold inline-block">
+          ${s.status}
+        </span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateDashboardSearchLookup(q) {
+  const box = document.getElementById('dashboard-search-lookup');
+  const cards = document.getElementById('dashboard-search-lookup-cards');
+  if (!box || !cards) return;
+  const val = q.trim().toLowerCase();
+  if (!val) {
+    box.classList.add('hidden');
+    cards.innerHTML = '';
+    return;
+  }
+  const matches = studentsData.filter(s =>
+    s.name.toLowerCase().includes(val) ||
+    s.id.toLowerCase().includes(val) ||
+    s.course.toLowerCase().includes(val) ||
+    s.status.toLowerCase().includes(val) ||
+    (s.timeIn && s.timeIn.toLowerCase().includes(val))
+  );
+  box.classList.remove('hidden');
+  if (!matches.length) {
+    cards.innerHTML = `<div class="text-xs font-semibold text-slate-500 py-1">No matching student found for "${q}".</div>`;
+    return;
+  }
+  cards.innerHTML = matches.slice(0, 4).map(s => `
+    <div class="flex items-center justify-between bg-slate-100 rounded-xl px-3.5 py-2 text-xs">
+      <div class="min-w-0 pr-2">
+        <div class="font-extrabold text-slate-900 truncate">${s.name}</div>
+        <div class="text-slate-700 font-medium">ID: ${s.id} • ${s.course} • Time-In: ${s.timeIn} (${s.room})</div>
+      </div>
+      <span class="${getStatusBadgeClass(s.status)} px-3 py-1 rounded-full font-bold shrink-0">${s.status}</span>
+    </div>
+  `).join('');
+}
+
+function clearDashboardSearch() {
+  const input = document.getElementById('dashboard-search-input');
+  if (input) input.value = '';
+  filterTable('');
+}
+
+function filterTable(q) {
+  const roomStudents = getStudentsForRoom(activeRoom);
+  const val = q.trim().toLowerCase();
+  const filtered = roomStudents.filter(s =>
+    s.name.toLowerCase().includes(val) ||
+    s.id.toLowerCase().includes(val) ||
+    s.course.toLowerCase().includes(val) ||
+    s.status.toLowerCase().includes(val) ||
+    (s.timeIn && s.timeIn.toLowerCase().includes(val))
+  );
+  renderDashboardTable(filtered);
+  updateDashboardSearchLookup(q);
+}
+
+function getFilteredReportRecords() {
+  const searchInput = document.getElementById('report-search-input');
+  const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+  let baseList = selectedReportDateKey
+    ? attendanceHistory.filter(h => h.dateKey === selectedReportDateKey)
+    : studentsData;
+  if (!q) return baseList;
+  return baseList.filter(s =>
+    s.name.toLowerCase().includes(q) ||
+    s.id.toLowerCase().includes(q) ||
+    s.room.toLowerCase().includes(q) ||
+    s.status.toLowerCase().includes(q) ||
+    (s.dateRecorded && s.dateRecorded.toLowerCase().includes(q)) ||
+    (s.dateKey && s.dateKey.toLowerCase().includes(q))
+  );
+}
+
+function filterReportTable() {
+  const records = getFilteredReportRecords();
+  renderReportTable(records);
+  updateReportSummaryCards(records);
+}
+
+function updateReportSummaryCards(records) {
+  const p = records.filter(s => s.status === 'Present').length;
+  const l = records.filter(s => s.status === 'Late').length;
+  const a = records.filter(s => s.status === 'Absent').length;
+  const total = records.length;
+  const rate = total > 0 ? Math.round((p / total) * 100) + '%' : '0%';
+  document.getElementById('report-present-count').innerText = p;
+  document.getElementById('report-late-count').innerText = l;
+  document.getElementById('report-absent-count').innerText = a;
+  document.getElementById('report-rate-val').innerText = rate;
+}
+
+function openReportCalendarPopover(e) {
+  if (e) e.stopPropagation();
+  const pop = document.getElementById('report-calendar-popover');
+  if (!pop) return;
+  renderMiniCalendar();
+  pop.classList.remove('hidden');
+}
+
+function closeReportCalendarPopover() {
+  const pop = document.getElementById('report-calendar-popover');
+  if (pop) pop.classList.add('hidden');
+}
+
+function shiftCalendarMonth(delta) {
+  calendarViewDate = new Date(calendarViewDate.getFullYear(), calendarViewDate.getMonth() + delta, 1);
+  renderMiniCalendar();
+}
+
+function selectReportDateFilter(dateKey) {
+  selectedReportDateKey = dateKey;
+  const labelEl = document.getElementById('report-selected-date-label');
+  const inputEl = document.getElementById('report-search-input');
+  if (dateKey) {
+    const parts = dateKey.split('-').map(Number);
+    const dObj = new Date(parts[0], parts[1] - 1, parts[2]);
+    const niceLabel = getDetectedDateLabel(dObj);
+    if (labelEl) labelEl.innerText = `Showing records for: ${niceLabel} (${dateKey})`;
+    if (inputEl) inputEl.value = niceLabel;
+  } else {
+    if (labelEl) labelEl.innerText = 'Showing records for: All Dates (Latest)';
+    if (inputEl) inputEl.value = '';
+  }
+  renderMiniCalendar();
+  filterReportTable();
+  closeReportCalendarPopover();
+}
+
+function renderMiniCalendar() {
+  const titleEl = document.getElementById('calendar-month-title');
+  const gridEl = document.getElementById('calendar-days-grid');
+  if (!titleEl || !gridEl) return;
+  const year = calendarViewDate.getFullYear();
+  const month = calendarViewDate.getMonth();
+  titleEl.innerText = calendarViewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const recordedDatesSet = new Set(attendanceHistory.map(h => h.dateKey));
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  let html = '';
+  for (let i = 0; i < firstDay; i++) {
+    html += '<div></div>';
+  }
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dObj = new Date(year, month, day);
+    const key = getIsoDateKey(dObj);
+    const isSelected = selectedReportDateKey === key;
+    const hasRecords = recordedDatesSet.has(key);
+    let cls = 'h-7 w-7 mx-auto rounded-full flex items-center justify-center cursor-pointer transition ';
+    if (isSelected) {
+      cls += 'bg-[#1d28c2] text-white font-extrabold';
+    } else if (hasRecords) {
+      cls += 'bg-emerald-100 text-emerald-900 border border-emerald-500 hover:bg-emerald-200';
+    } else {
+      cls += 'hover:bg-slate-100 text-slate-700';
+    }
+    html += `<button type="button" onclick="selectReportDateFilter('${key}')" class="${cls}">${day}</button>`;
+  }
+  gridEl.innerHTML = html;
+}
+
+function openAddStudentModal() {
+  const selectEl = document.getElementById('new-student-room');
+  if (selectEl) {
+    const exists = Array.from(selectEl.options).some(opt => opt.value === activeRoom);
+    if (!exists) {
+      const opt = document.createElement('option');
+      opt.value = activeRoom;
+      opt.text = activeRoom;
+      selectEl.appendChild(opt);
+    }
+    selectEl.value = activeRoom;
+  }
+  document.getElementById('add-student-modal').classList.remove('hidden');
+}
+
+function closeAddStudentModal() {
+  document.getElementById('add-student-modal').classList.add('hidden');
+}
+
+async function handleAddStudentSubmit(e) {
+  e.preventDefault();
+  const targetRoom = document.getElementById('new-student-room').value || activeRoom;
+  const fullName = document.getElementById('new-student-name').value.trim();
+  const studentId = document.getElementById('new-student-id').value.trim();
+  const course = document.getElementById('new-student-course').value.trim() || 'BSIT';
+  const block = document.getElementById('new-student-block').value.trim() || 'ICS-01-502P';
+  if (!fullName || !studentId) return;
+
+  const newStudent = {
+    name: fullName,
+    id: studentId,
+    course: course,
+    block: block,
+    timeIn: '--:--',
+    dateRecorded: getDetectedDateLabel(),
+    dateKey: getIsoDateKey(),
+    status: 'Absent',
+    room: targetRoom,
+    presentDays: 0,
+    absentCount: 0,
+    pct: '0%',
+    checkedInToday: false
+  };
+
+  try {
+    await fetch('/api/add_student.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_no: studentId,
+        full_name: fullName,
+        course: course,
+        block_code: block,
+        room_code: targetRoom,
+        qr_payload: studentId
+      })
+    });
+  } catch (err) {}
+
+  const existingIdx = studentsData.findIndex(
+    s => s.id === studentId && normalizeRoomName(s.room).toLowerCase() === normalizeRoomName(targetRoom).toLowerCase()
+  );
+  if (existingIdx >= 0) {
+    studentsData[existingIdx] = newStudent;
+  } else {
+    studentsData.push(newStudent);
+  }
+  recordHistorySnapshot(newStudent);
+
+  if (normalizeRoomName(activeRoom).toLowerCase() !== normalizeRoomName(targetRoom).toLowerCase()) {
+    selectActiveRoom(targetRoom);
+  } else {
+    renderAllViews();
+    syncScannedStudentCard(false);
+  }
+  e.target.reset();
+  document.getElementById('new-student-course').value = 'BSIT';
+  document.getElementById('new-student-block').value = 'ICS-01-502P';
+  closeAddStudentModal();
+}
+
+function openEditStudentModal(index) {
+  const student = studentsData[index];
+  if (!student) return;
+  document.getElementById('edit-student-index').value = index;
+  document.getElementById('edit-student-name').value = student.name || '';
+  document.getElementById('edit-student-id').value = student.id || '';
+  document.getElementById('edit-student-course').value = student.course || 'BSIT';
+  document.getElementById('edit-student-block').value = student.block || 'ICS-01-502P';
+  document.getElementById('edit-student-timein').value = student.timeIn || '--:--';
+  document.getElementById('edit-student-status').value = student.status || 'Present';
+  const roomSelect = document.getElementById('edit-student-room');
+  if (roomSelect) {
+    const normRoom = normalizeRoomName(student.room);
+    const exists = Array.from(roomSelect.options).some(opt => opt.value === normRoom);
+    if (!exists) {
+      const opt = document.createElement('option');
+      opt.value = normRoom;
+      opt.text = normRoom;
+      roomSelect.appendChild(opt);
+    }
+    roomSelect.value = normRoom;
+  }
+  document.getElementById('edit-student-modal').classList.remove('hidden');
+}
+
+function closeEditStudentModal() {
+  document.getElementById('edit-student-modal').classList.add('hidden');
+}
+
+async function handleEditStudentSubmit(e) {
+  e.preventDefault();
+  const idx = Number(document.getElementById('edit-student-index').value);
+  const student = studentsData[idx];
+  if (!student) return;
+  const originalId = student.id;
+  student.name = document.getElementById('edit-student-name').value.trim() || student.name;
+  student.id = document.getElementById('edit-student-id').value.trim() || student.id;
+  student.course = document.getElementById('edit-student-course').value.trim() || student.course;
+  student.block = document.getElementById('edit-student-block').value.trim() || student.block;
+  student.room = document.getElementById('edit-student-room').value || student.room;
+  student.timeIn = document.getElementById('edit-student-timein').value.trim() || student.timeIn;
+  student.status = document.getElementById('edit-student-status').value || student.status;
+  student.dateRecorded = getDetectedDateLabel();
+  student.dateKey = getIsoDateKey();
+
+  try {
+    await fetch('/api/update_student.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        original_student_no: originalId,
+        student_no: student.id,
+        full_name: student.name,
+        course: student.course,
+        block_code: student.block,
+        room_code: student.room
+      })
+    });
+    await persistCheckInToBackend(student, student.status);
+  } catch (err) {}
+
+  recordHistorySnapshot(student);
+  renderAllViews();
+  syncScannedStudentCard(false);
+  closeEditStudentModal();
+}
+
+function getCurrentCheckInStudent() {
+  const roomList = getStudentsForRoom(activeRoom);
+  if (!roomList.length) return null;
+  scannedIndex = scannedIndex % roomList.length;
+  return roomList[scannedIndex];
+}
+
+function updateVerificationBadge(statusText, isInvalid = false) {
+  const pill = document.getElementById('verified-pill');
+  if (isInvalid) {
+    pill.className = "bg-[#ff2b2b] text-white px-6 sm:px-7 py-1.5 sm:py-2 rounded-full text-sm sm:text-lg font-extrabold flex items-center gap-2 shadow-md";
+    pill.innerHTML = '<span>Invalid QR</span><i class="fa-solid fa-circle-xmark"></i>';
+    return;
+  }
+  if (statusText === 'Late') {
+    pill.className = "bg-[#f7942a] text-white px-6 sm:px-7 py-1.5 sm:py-2 rounded-full text-sm sm:text-lg font-extrabold flex items-center gap-2 shadow-md";
+    pill.innerHTML = '<span>Late</span><i class="fa-regular fa-clock"></i>';
+    return;
+  }
+  if (statusText === 'Absent') {
+    pill.className = "bg-[#ff2b2b] text-white px-6 sm:px-7 py-1.5 sm:py-2 rounded-full text-sm sm:text-lg font-extrabold flex items-center gap-2 shadow-md";
+    pill.innerHTML = '<span>Absent</span><i class="fa-solid fa-circle-xmark"></i>';
+    return;
+  }
+  pill.className = "bg-[#73e64d] text-white px-6 sm:px-7 py-1.5 sm:py-2 rounded-full text-sm sm:text-lg font-extrabold flex items-center gap-2 shadow-md";
+  pill.innerHTML = '<span>Verified</span><i class="fa-solid fa-circle-check"></i>';
+}
+
+function syncScannedStudentCard(isInvalid = false) {
+  updateCheckInHeader();
+  const current = getCurrentCheckInStudent();
+  const metaEl = document.getElementById('scanned-student-meta');
+  if (isInvalid || !current) {
+    document.getElementById('scanned-student-name').innerText = isInvalid ? "Invalid / Unrecognized QR" : `No Students in ${activeRoom}`;
+    document.getElementById('scanned-student-id').innerText = "Student ID: Unknown";
+    document.getElementById('scanned-student-course').innerText = isInvalid ? "Please scan a valid Student ID QR" : "Add a student to check in";
+    document.getElementById('scanned-student-block').innerText = "Block: --";
+    if (metaEl) metaEl.innerText = `Date: ${getDetectedDateLabel()}`;
+    updateVerificationBadge('Invalid', true);
+    return;
+  }
+  document.getElementById('scanned-student-name').innerText = current.name;
+  document.getElementById('scanned-student-id').innerText = `Student ID: ${current.id}`;
+  document.getElementById('scanned-student-course').innerText = current.course === 'BSIT' ? 'BS Information Technology' : current.course;
+  document.getElementById('scanned-student-block').innerText = `Block: ${current.block || 'ICS-01-502P'}`;
+  if (metaEl) metaEl.innerText = `Recorded: ${current.dateRecorded || getDetectedDateLabel()} ${current.timeIn || '--:--'}`;
+  updateVerificationBadge(current.status, false);
+}
+
+function cycleNextStudent() {
+  const roomList = getStudentsForRoom(activeRoom);
+  if (!roomList.length) {
+    syncScannedStudentCard(false);
+    return;
+  }
+  scannedIndex = (scannedIndex + 1) % roomList.length;
+  syncScannedStudentCard(false);
+}
+
+function extractScannedId(decodedText) {
+  const raw = (decodedText || '').trim();
+  if (!raw) return '';
+  try {
+    const obj = JSON.parse(raw);
+    if (obj && (obj.student_no || obj.id || obj.studentId)) {
+      return String(obj.student_no || obj.id || obj.studentId).trim();
+    }
+  } catch (e) {}
+  const match = raw.match(/\d{4}-\d+/);
+  return match ? match[0] : raw;
+}
+
+function parseQrStudentInfo(decodedText) {
+  const raw = (decodedText || '').trim();
+  if (!raw) return null;
+  // 1. Try JSON payload first
+  try {
+    const obj = JSON.parse(raw);
+    if (obj && typeof obj === 'object') {
+      const sno = String(obj.student_no || obj.id || obj.studentId || '').trim();
+      if (!sno) return null;
+      return {
+        student_no: sno,
+        full_name: String(obj.full_name || obj.name || `Student ${sno}`).trim(),
+        course: String(obj.course || 'BSIT').trim() || 'BSIT',
+        block_code: String(obj.block_code || obj.block || 'ICS-01-502P').trim().toUpperCase() || 'ICS-01-502P'
+      };
+    }
+  } catch (e) {}
+  // 2. Try key-value or comma/pipe separated text (e.g. "2024-113699 | Santos, Maria L. | BSIT | ICS-01-502P")
+  if (raw.includes('|')) {
+    const parts = raw.split('|').map(p => p.trim());
+    if (parts[0]) {
+      return {
+        student_no: parts[0],
+        full_name: parts[1] || `Student ${parts[0]}`,
+        course: parts[2] || 'BSIT',
+        block_code: (parts[3] || 'ICS-01-502P').toUpperCase()
+      };
+    }
+  }
+  // 3. Fallback: plain Student ID or alphanumeric code
+  const id = extractScannedId(raw).trim();
+  if (!id) return null;
+  return {
+    student_no: id,
+    full_name: `Student ${id}`,
+    course: 'BSIT',
+    block_code: 'ICS-01-502P'
+  };
+}
+
+async function processScannedQrCode(decodedText) {
+  const rawText = (decodedText || '').trim();
+  if (!rawText) return;
+  console.log('SCANNED RAW QR:', rawText);
+
+  // Block pure website URLs that contain no student ID pattern
+  if (/^https?:\/\//i.test(rawText) && !/\d{4}-\d+/.test(rawText)) {
+    syncScannedStudentCard(true);
+    return;
+  }
+
+  const info = parseQrStudentInfo(rawText);
+  if (!info || !info.student_no) return;
+
+  const now = Date.now();
+  const normalizedCode = info.student_no.toLowerCase();
+  if (normalizedCode === lastScannedCode && (now - lastScannedAt) < 2500) {
+    return;
+  }
+  lastScannedCode = normalizedCode;
+  lastScannedAt = now;
+
+  let targetStudent = studentsData.find(
+    s => String(s.id || '').trim().toLowerCase() === normalizedCode
+  );
+
+  if (!targetStudent) {
+    targetStudent = {
+      name: info.full_name,
+      id: info.student_no,
+      course: info.course,
+      block: info.block_code,
+      timeIn: '--:--',
+      dateRecorded: getDetectedDateLabel(),
+      dateKey: getIsoDateKey(),
+      status: 'Absent',
+      room: activeRoom,
+      presentDays: 0,
+      absentCount: 0,
+      pct: '0%',
+      checkedInToday: false
+    };
+    studentsData.push(targetStudent);
+  } else {
+    targetStudent.room = activeRoom;
+    if (info.full_name && !info.full_name.startsWith('Student ')) {
+      targetStudent.name = info.full_name;
+    }
+    if (info.course) targetStudent.course = info.course;
+    if (info.block_code) targetStudent.block = info.block_code;
+  }
+
+  applyStatusToStudent(targetStudent, 'Present', true);
+
+  const roomList = getStudentsForRoom(activeRoom);
+  const foundIdx = roomList.findIndex(
+    s => String(s.id || '').trim().toLowerCase() === normalizedCode
+  );
+  if (foundIdx >= 0) {
+    scannedIndex = foundIdx;
+  }
+
+  renderAllViews();
+  syncScannedStudentCard(false);
+
+  try {
+    await fetch('/api/save_checkin.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_no: targetStudent.id,
+        room_code: activeRoom,
+        recorded_date: targetStudent.dateRecorded || getDetectedDateLabel(),
+        action: 'Present',
+        full_name: targetStudent.name,
+        course: targetStudent.course || 'BSIT',
+        block_code: targetStudent.block || 'ICS-01-502P',
+        auto_create: true
+      })
+    });
+  } catch (err) {}
+}
+
+function startFrameQrDecoder(videoEl) {
+  if (qrDecodeTimer) {
+    clearInterval(qrDecodeTimer);
+    qrDecodeTimer = null;
+  }
+  const hasBarcodeDetector = ('BarcodeDetector' in window);
+  const detector = hasBarcodeDetector ? new BarcodeDetector({ formats: ['qr_code'] }) : null;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  qrDecodeTimer = setInterval(async () => {
+    if (!videoEl || videoEl.readyState < 2 || !qrScannerRunning) return;
+    try {
+      if (detector) {
+        const codes = await detector.detect(videoEl);
+        if (codes && codes.length > 0 && codes[0].rawValue) {
+          processScannedQrCode(codes[0].rawValue);
+          return;
+        }
+      }
+      if (typeof jsQR === 'function' && ctx) {
+        canvas.width = videoEl.videoWidth || 240;
+        canvas.height = videoEl.videoHeight || 240;
+        if (canvas.width > 0 && canvas.height > 0) {
+          ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const qrResult = jsQR(imgData.data, imgData.width, imgData.height);
+          if (qrResult && qrResult.data) {
+            processScannedQrCode(qrResult.data);
+          }
+        }
+      }
+    } catch (e) {}
+  }, 350);
+}
+
+async function startQrScanner() {
+  const readerEl = document.getElementById('qr-reader');
+  if (!readerEl || qrScannerRunning || qrScannerStarting) return;
+  qrScannerStarting = true;
+  readerEl.innerHTML = '<span id="qr-placeholder-hint" class="text-xs font-bold text-white px-3 text-center">Opening Camera...</span>';
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    readerEl.innerHTML = '<span id="qr-placeholder-hint" class="text-xs font-bold text-white px-3 text-center">Camera Unavailable • Tap to Cycle</span>';
+    qrScannerStarting = false;
+    return;
+  }
+
+  try {
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" } },
+        audio: false
+      });
+    } catch (envErr) {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false
+      });
+    }
+    rawCameraStream = stream;
+    readerEl.innerHTML = '';
+    const videoEl = document.createElement('video');
+    videoEl.autoplay = true;
+    videoEl.muted = true;
+    videoEl.playsInline = true;
+    videoEl.srcObject = stream;
+    readerEl.appendChild(videoEl);
+    await videoEl.play().catch(() => {});
+    qrScannerRunning = true;
+    startFrameQrDecoder(videoEl);
+  } catch (err) {
+    qrScannerRunning = false;
+    const isInsecureMobile = !window.isSecureContext && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    readerEl.innerHTML = `<span id="qr-placeholder-hint" class="text-xs font-bold text-white px-3 text-center">${isInsecureMobile ? 'HTTPS/Localhost Required for Mobile Cam • Tap to Cycle' : 'Camera Blocked/Off • Tap to Cycle'}</span>`;
+  } finally {
+    qrScannerStarting = false;
+  }
+}
+
+async function stopQrScanner() {
+  qrScannerStarting = false;
+  qrScannerRunning = false;
+  if (qrDecodeTimer) {
+    clearInterval(qrDecodeTimer);
+    qrDecodeTimer = null;
+  }
+  if (rawCameraStream) {
+    try {
+      rawCameraStream.getTracks().forEach(track => track.stop());
+    } catch (e) {}
+    rawCameraStream = null;
+  }
+  if (qrScannerInstance) {
+    try {
+      await qrScannerInstance.stop();
+    } catch (e) {}
+  }
+  const readerEl = document.getElementById('qr-reader');
+  if (readerEl) {
+    readerEl.innerHTML = '<span id="qr-placeholder-hint" class="text-xs font-bold text-white px-3 text-center">Starting Camera...</span>';
+  }
+}
+
+async function persistCheckInToBackend(student, statusVal) {
+  try {
+    await fetch('/api/save_checkin.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_no: student.id,
+        room_code: activeRoom,
+        recorded_date: student.dateRecorded || getDetectedDateLabel(),
+        action: statusVal,
+        full_name: student.name,
+        course: student.course || 'BSIT',
+        block_code: student.block || 'ICS-01-502P',
+        auto_create: true
+      })
+    });
+  } catch (err) {}
+}
+
+async function handleCheckInAction(actionType) {
+  const current = getCurrentCheckInStudent();
+  if (!current) {
+    updateVerificationBadge('Invalid', true);
+    alert('No student selected in this room.');
+    return;
+  }
+  let finalStatus = 'Present';
+  if (actionType === 'Late') {
+    finalStatus = 'Late';
+  } else if (actionType === 'Absent') {
+    finalStatus = 'Absent';
+  } else {
+    finalStatus = 'Present';
+  }
+  applyStatusToStudent(current, finalStatus, true);
+  renderAllViews();
+  syncScannedStudentCard(false);
+  await persistCheckInToBackend(current, finalStatus);
+  alert(`${current.name} marked as ${finalStatus} (${activeRoom} • ${current.dateRecorded} ${current.timeIn})`);
+}
+
+function updateCounters() {
+  const roomStudents = getStudentsForRoom(activeRoom);
+  const p = roomStudents.filter(s => s.status === 'Present').length;
+  const l = roomStudents.filter(s => s.status === 'Late').length;
+  const a = roomStudents.filter(s => s.status === 'Absent').length;
+  const total = roomStudents.length;
+  const rate = total > 0 ? Math.round((p / total) * 100) + '%' : '0%';
+  roomStudents.forEach(s => {
+    s.pct = rate;
+  });
+  document.getElementById('count-present').innerText = p;
+  document.getElementById('count-late').innerText = l;
+  document.getElementById('count-absent').innerText = a;
+  const reportRecords = getFilteredReportRecords();
+  updateReportSummaryCards(reportRecords);
+}
+
+function renderAllViews() {
+  saveLocalStudents();
+  saveAttendanceHistory();
+  updateCounters();
+  renderNotificationsList();
+  renderDashboardTable(getStudentsForRoom(activeRoom));
+  renderReportTable(getFilteredReportRecords());
+}
+
+function buildNlpReply(promptText) {
+  const q = promptText.trim();
+  const lower = q.toLowerCase();
+
+  let targetRoom = activeRoom;
+  const roomMatch = q.match(/room\s+[a-z0-9-]+/i);
+  if (roomMatch) {
+    targetRoom = roomMatch[0].replace(/^room\s+/i, 'Room ').trim();
+  }
+
+  const scopedStudents = getStudentsForRoom(targetRoom);
+  const presentList = scopedStudents.filter(s => s.status === 'Present');
+  const lateList = scopedStudents.filter(s => s.status === 'Late');
+  const absentList = scopedStudents.filter(s => s.status === 'Absent');
+
+  const p = presentList.length;
+  const l = lateList.length;
+  const a = absentList.length;
+  const total = scopedStudents.length;
+  const rate = total > 0 ? Math.round((p / total) * 100) + '%' : '0%';
+
+  if (/\b(date today|day|what day|what date)\b/.test(lower)) {
+    return `Today is ${getDetectedFullDateText()} (${getDetectedDateLabel()}). Active room: ${targetRoom}.`;
+  }
+  if (/\b(time|clock|what time)\b/.test(lower)) {
+    return `Current time is ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} on ${getDetectedDateLabel()}.`;
+  }
+
+  const matchedStudent = studentsData.find(s =>
+    lower.includes(s.id.toLowerCase()) ||
+    s.name.toLowerCase().split(/[\s,]+/).filter(part => part.length >= 3).some(part => lower.includes(part))
+  );
+  if (matchedStudent && (lower.includes('student') || lower.includes('id') || lower.includes('status') || lower.includes('where') || lower.includes('check') || lower.includes('who') || /\d{4}-\d+/.test(lower))) {
+    return `${matchedStudent.name} (${matchedStudent.id}) in ${matchedStudent.room} is ${matchedStudent.status} • Time-In: ${matchedStudent.timeIn} • Date: ${matchedStudent.dateRecorded || getDetectedDateLabel()}.`;
+  }
+
+  if (/\babsent\b/.test(lower)) {
+    if (!total) return `${targetRoom} has no students recorded yet.`;
+    return a > 0
+      ? `${targetRoom} has ${a} absent: ${absentList.map(s => s.name).join(', ')}.`
+      : `${targetRoom} has 0 absent students today.`;
+  }
+
+  if (/\blate\b/.test(lower)) {
+    if (!total) return `${targetRoom} has no students recorded yet.`;
+    return l > 0
+      ? `${targetRoom} has ${l} late: ${lateList.map(s => s.name).join(', ')}.`
+      : `${targetRoom} has 0 late students today.`;
+  }
+
+  if (/\b(present|here|attended|who is in)\b/.test(lower)) {
+    if (!total) return `${targetRoom} has no students recorded yet.`;
+    return p > 0
+      ? `${targetRoom} has ${p} present (${presentList.map(s => s.name).join(', ')}) out of ${total}.`
+      : `${targetRoom} has 0 present students out of ${total}.`;
+  }
+
+  if (/\b(rate|percent|percentage|summary|total|how many|count)\b/.test(lower)) {
+    return `${targetRoom} summary (${getDetectedDateLabel()}): ${p} present, ${a} absent, ${l} late out of ${total} students (${rate} attendance rate).`;
+  }
+
+  if (lower.includes('502') && !total) {
+    return 'Room 502 has 42 present, 2 absent, 0 late.';
+  }
+
+  return `${targetRoom} has ${p} present, ${a} absent, ${l} late.`;
+}
+
+async function executeAiPrompt(promptText) {
+  const welcomeEl = document.getElementById('ai-welcome-state');
+  const convEl = document.getElementById('ai-conversation-state');
+  if (welcomeEl) welcomeEl.classList.add('hidden');
+  if (convEl) convEl.classList.remove('hidden');
+  document.getElementById('ai-user-bubble').innerText = promptText;
+
+  const localReply = buildNlpReply(promptText);
+  document.getElementById('ai-response-bubble').innerText = localReply;
+
+  try {
+    const res = await fetch(`/api/assistant.php?prompt=${encodeURIComponent(promptText)}&room=${encodeURIComponent(activeRoom)}`);
+    const data = await res.json();
+    if (data && data.ok && data.reply && !data.reply.toLowerCase().includes('placeholder') && !data.reply.toLowerCase().includes('uses the response generated in the browser')) {
+      document.getElementById('ai-response-bubble').innerText = data.reply;
+    }
+  } catch (err) {}
+}
+
+function sendCustomAiMessage() {
+  const input = document.getElementById('ai-custom-input');
+  const text = input.value.trim();
+  if (!text) return;
+  executeAiPrompt(text);
+  input.value = '';
+}
+
+function setMicListeningState(listening) {
+  isListeningMic = listening;
+  const btn = document.getElementById('ai-mic-btn');
+  const icon = document.getElementById('ai-mic-icon');
+  if (btn && icon) {
+    if (listening) {
+      btn.classList.add('text-amber-200', 'animate-pulse');
+      icon.className = 'fa-solid fa-microphone-lines text-xs';
+    } else {
+      btn.classList.remove('text-amber-200', 'animate-pulse');
+      icon.className = 'fa-solid fa-microphone text-xs';
+    }
+  }
+}
+
+function triggerMicInput() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    alert('Speech recognition is not supported in this browser. Please use Chrome/Edge or type your command.');
+    return;
+  }
+  if (isListeningMic && activeRecognition) {
+    try { activeRecognition.stop(); } catch (e) {}
+    setMicListeningState(false);
+    return;
+  }
+  const recognition = new SpeechRecognition();
+  activeRecognition = recognition;
+  recognition.lang = 'en-US';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    setMicListeningState(true);
+  };
+  recognition.onresult = (event) => {
+    const spoken = (event.results[0] && event.results[0][0] && event.results[0][0].transcript)
+      ? event.results[0][0].transcript.trim()
+      : '';
+    setMicListeningState(false);
+    if (spoken) {
+      document.getElementById('ai-custom-input').value = spoken;
+      executeAiPrompt(spoken);
+    }
+  };
+  recognition.onerror = (event) => {
+    setMicListeningState(false);
+    if (event.error === 'not-allowed') {
+      alert('Microphone permission was blocked. Please allow microphone access in your browser.');
+    } else if (event.error !== 'no-speech') {
+      alert('Could not capture voice input. Please try again or type your command.');
+    }
+  };
+  recognition.onend = () => {
+    setMicListeningState(false);
+  };
+  try {
+    recognition.start();
+  } catch (e) {
+    setMicListeningState(false);
+  }
+}
+
+document.addEventListener('click', () => {
+  closeNotificationsPanel();
+  closeReportCalendarPopover();
+});
+
+// Initial Load
+studentsData.forEach(s => {
+  if (!s.dateKey) s.dateKey = getIsoDateKey();
+  if (!s.dateRecorded) s.dateRecorded = getDetectedDateLabel();
+  if (typeof s.absentCount !== 'number') s.absentCount = s.status === 'Absent' ? 1 : 0;
+  recordHistorySnapshot(s);
+});
+
+const initialSession = getActiveSessionUser();
+if (initialSession && initialSession.fullName) {
+  document.getElementById('dashboard-prof-name').innerText = initialSession.fullName;
+}
+if (initialSession && initialSession.role === 'student') {
+  switchScreen('student-portal');
+} else {
+  updateCheckInHeader();
+  renderAllViews();
+  syncScannedStudentCard(false);
+  syncFromSupabaseBackend();
+}
+</script>
+</body>
+</html>
