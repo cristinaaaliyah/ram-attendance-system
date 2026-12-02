@@ -425,7 +425,7 @@ def assistant(
 ):
     clean_prompt = prompt.strip()
     if not clean_prompt:
-        return {"ok": False, "reply": "Please enter a question."}
+        return {"ok": False, "reply": "Please enter a question about attendance, blocks, sessions, or students."}
     try:
         client = database()
         clean_prof = normalize_prof_email(prof_email)
@@ -439,10 +439,41 @@ def assistant(
         students_rows = st_query.execute().data or []
         att_rows = att_query.execute().data or []
 
+        lower = clean_prompt.lower()
+        out_of_scope_match = re.search(
+            r"\b(weather|forecast|recipe|cook|movie|song|lyrics|joke|president|news|sports|basketball|nba|math|solve|equation|capital of|history of|physics|chemistry|translate)\b",
+            lower
+        )
+        has_system_term = re.search(
+            r"\b(attendance|present|late|absent|block|student|id|qr|scan|check.?in|session|report|calendar|date|time|today|rate|percent|summary)\b",
+            lower
+        )
+        if out_of_scope_match and not has_system_term:
+            return {
+                "ok": True,
+                "reply": (
+                    "That question is outside the scope of this Attendance AI Assistant. "
+                    "I can only answer questions related to attendance records, blocks, student check-ins, "
+                    "session rules (15-minute late window), reports, and current system date/time."
+                )
+            }
+
+        now_local = datetime.now().astimezone()
+        if re.search(r"\b(date today|what day|what date)\b", lower):
+            return {
+                "ok": True,
+                "reply": f"Today is {now_local.strftime('%A, %B %d, %Y')} ({now_local.strftime('%d %b %y')})."
+            }
+        if re.search(r"\b(what time|current time|clock)\b", lower):
+            return {
+                "ok": True,
+                "reply": f"Current local time is {now_local.strftime('%I:%M %p')} on {now_local.strftime('%d %b %y')}."
+            }
+
         if not students_rows and not att_rows:
             return {
                 "ok": True,
-                "reply": "No students or blocks have been recorded under your professor account yet."
+                "reply": "No student or attendance records are found yet under your account, so I cannot provide counts or student status yet."
             }
 
         name_by_sno = {
@@ -488,7 +519,6 @@ def assistant(
         ]
 
         scope_label = f"Block {target_block}" if target_block else "your recorded blocks"
-        lower = clean_prompt.lower()
         if "absent" in lower:
             if not absent_names:
                 return {"ok": True, "reply": f"No absent students recorded in {scope_label}."}
@@ -516,7 +546,7 @@ def assistant(
     except Exception:
         return {
             "ok": True,
-            "reply": "Your request was received. The attendance assistant currently uses the response generated in the browser."
+            "reply": "Unable to query database records right now. Please check your connection or ask within attendance system scope."
         }
 
 

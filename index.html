@@ -424,6 +424,13 @@ End Session
 <div id="dashboard-search-lookup-cards" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
 </div>
 
+<div id="deleted-record-restore-banner" class="hidden bg-amber-50 border border-amber-300 rounded-[18px] px-4 py-2.5 flex items-center justify-between gap-3 text-xs font-bold text-amber-950 shadow-sm">
+<span id="deleted-record-restore-text" class="truncate">Student record deleted.</span>
+<button type="button" onclick="restoreLastDeletedRecord()" class="px-3.5 py-1.5 rounded-full bg-[#1d28c2] text-white text-xs font-extrabold shrink-0 hover:opacity-95">
+Restore
+</button>
+</div>
+
 <div class="bg-white rounded-[18px] sm:rounded-[22px] py-3 sm:py-3.5 px-2 sm:px-8 grid grid-cols-3 items-center shadow-sm divide-x divide-slate-300">
 <div class="text-center px-1 sm:px-2">
 <span class="text-xs sm:text-2xl font-extrabold text-[#62dc39]">Present: </span>
@@ -747,13 +754,19 @@ Save Student
 </select>
 </div>
 </div>
-<div class="flex justify-end gap-3 pt-2">
-<button type="button" onclick="closeEditStudentModal()" class="px-5 py-2.5 rounded-full bg-slate-200 text-slate-800 font-bold text-sm">
+<div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+<button type="button" onclick="handleDeleteStudentFromModal()" class="px-4 py-2.5 rounded-full bg-[#ff2b2b] hover:bg-rose-600 text-white font-bold text-xs sm:text-sm shadow flex items-center gap-1.5">
+<i class="fa-solid fa-trash"></i>
+<span>Delete</span>
+</button>
+<div class="flex items-center gap-2 ml-auto">
+<button type="button" onclick="closeEditStudentModal()" class="px-4 py-2.5 rounded-full bg-slate-200 text-slate-800 font-bold text-xs sm:text-sm">
 Cancel
 </button>
-<button type="submit" class="px-6 py-2.5 rounded-full bg-[#1d28c2] text-white font-bold text-sm shadow">
+<button type="submit" class="px-5 py-2.5 rounded-full bg-[#1d28c2] text-white font-bold text-xs sm:text-sm shadow">
 Save Changes
 </button>
+</div>
 </div>
 </form>
 </div>
@@ -859,12 +872,20 @@ function getIsoDateKey(dateObj = new Date()) {
   return `${y}-${m}-${d}`;
 }
 
-function getDetectedFullDateText() {
-  return new Date().toLocaleDateString('en-US', {
+function getDetectedFullDateText(dateObj = new Date()) {
+  return dateObj.toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric'
+  });
+}
+
+function formatCurrentLocalTime(dateObj = new Date()) {
+  return dateObj.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
   });
 }
 
@@ -969,10 +990,11 @@ function handleStartSession() {
   const targetBlock = normalizeBlockName(activeBlock || 'ICS-01-502P');
   activeBlock = targetBlock;
   const todayKey = getIsoDateKey();
+  const nowObj = new Date();
   const session = {
     block: targetBlock,
     dateKey: todayKey,
-    startedAt: Date.now(),
+    startedAt: nowObj.getTime(),
     active: true,
     ended: false,
     endedAt: null
@@ -987,15 +1009,15 @@ function handleStartSession() {
       st.timeIn = '--:--';
       st.checkedInToday = false;
       st.dateKey = todayKey;
-      st.dateRecorded = getDetectedDateLabel();
+      st.dateRecorded = getDetectedDateLabel(nowObj);
       recordHistorySnapshot(st);
     }
   });
 
   renderAllViews();
   syncScannedStudentCard(false);
-  const startTimeText = new Date(session.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  alert(`Session started for Block ${targetBlock} at ${startTimeText}. Students who scan within 15 minutes will be marked Present; after 15 minutes will be Late.`);
+  const startTimeText = formatCurrentLocalTime(nowObj);
+  alert(`Session started for Block ${targetBlock} at ${startTimeText} (${getDetectedDateLabel(nowObj)}). Students who scan within 15 minutes will be marked Present; after 15 minutes will be Late.`);
 }
 
 function getAutoCheckInStatusForBlock(blockName) {
@@ -1020,13 +1042,13 @@ function getAutoCheckInStatusForBlock(blockName) {
 
 function recordHistorySnapshot(student) {
   if (!student) return;
-  const dKey = student.dateKey || getIsoDateKey();
+  const dKey = parseDateKeyFromLabel(student.dateKey || student.dateRecorded);
   const dLabel = student.dateRecorded || getDetectedDateLabel();
   const blk = normalizeBlockName(student.block);
   const entry = {
     name: student.name,
     id: student.id,
-    course: student.course,
+    course: student.course || 'BSIT',
     block: blk,
     room: blk,
     timeIn: student.timeIn || '--:--',
@@ -1046,6 +1068,80 @@ function recordHistorySnapshot(student) {
     attendanceHistory.push(entry);
   }
   saveAttendanceHistory();
+}
+
+function removeHistoryForStudent(studentId, blockName) {
+  const targetId = String(studentId || '').trim().toLowerCase();
+  const targetBlk = normalizeBlockName(blockName);
+  attendanceHistory = attendanceHistory.filter(
+    h => !(String(h.id || '').trim().toLowerCase() === targetId && normalizeBlockName(h.block || h.room) === targetBlk)
+  );
+  saveAttendanceHistory();
+}
+
+function updateRestoreBanner() {
+  const banner = document.getElementById('deleted-record-restore-banner');
+  const textEl = document.getElementById('deleted-record-restore-text');
+  if (!banner || !textEl) return;
+  if (!lastDeletedRecord) {
+    banner.classList.add('hidden');
+    return;
+  }
+  textEl.innerText = `Deleted "${lastDeletedRecord.student.name}" (${lastDeletedRecord.student.id}) from Block ${normalizeBlockName(lastDeletedRecord.student.block)}.`;
+  banner.classList.remove('hidden');
+}
+
+async function restoreLastDeletedRecord() {
+  if (!lastDeletedRecord) return;
+  const { student, historyEntries } = lastDeletedRecord;
+  lastDeletedRecord = null;
+  updateRestoreBanner();
+
+  const blk = normalizeBlockName(student.block);
+  const exists = studentsData.some(
+    s => String(s.id || '').trim().toLowerCase() === String(student.id || '').trim().toLowerCase()
+      && normalizeBlockName(s.block) === blk
+  );
+  if (!exists) {
+    studentsData.push(student);
+  }
+  if (Array.isArray(historyEntries) && historyEntries.length) {
+    historyEntries.forEach(entry => {
+      const idx = attendanceHistory.findIndex(
+        h => String(h.id || '').trim().toLowerCase() === String(entry.id || '').trim().toLowerCase()
+          && normalizeBlockName(h.block || h.room) === normalizeBlockName(entry.block || entry.room)
+          && h.dateKey === entry.dateKey
+      );
+      if (idx >= 0) {
+        attendanceHistory[idx] = entry;
+      } else {
+        attendanceHistory.push(entry);
+      }
+    });
+  } else {
+    recordHistorySnapshot(student);
+  }
+
+  activeBlock = blk;
+  renderAllViews();
+  syncScannedStudentCard(false);
+
+  try {
+    await fetch('/api/add_student.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_no: student.id,
+        full_name: student.name,
+        course: student.course || 'BSIT',
+        block_code: blk,
+        room_code: blk,
+        qr_payload: student.id,
+        prof_email: getCurrentProfScopeKey()
+      })
+    });
+    await persistCheckInToBackend(student, student.status || 'Absent');
+  } catch (err) {}
 }
 
 function loadLocalUsers() {
@@ -1271,10 +1367,12 @@ function reloadProfScopedState() {
   studentsData = loadLocalStudents();
   attendanceHistory = loadAttendanceHistory();
   blockSessionMeta = loadSessionMeta();
+  lastDeletedRecord = null;
   selectedReportBlock = null;
   selectedReportDateKey = null;
   scannedIndex = 0;
   ensureActiveBlockValid();
+  updateRestoreBanner();
 }
 
 function logoutCurrentUser() {
@@ -1282,8 +1380,10 @@ function logoutCurrentUser() {
   studentsData = [];
   attendanceHistory = [];
   blockSessionMeta = {};
+  lastDeletedRecord = null;
   activeBlock = '';
   selectedReportBlock = null;
+  updateRestoreBanner();
   document.getElementById('login-email').value = '';
   document.getElementById('login-password').value = '';
   switchScreen('login');
@@ -1301,13 +1401,14 @@ function formatTimeFromIso(isoStr) {
   if (!isoStr) return '--:--';
   const d = new Date(isoStr);
   if (Number.isNaN(d.getTime())) return String(isoStr);
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return formatCurrentLocalTime(d);
 }
 
 function parseDateKeyFromLabel(label) {
   if (!label) return getIsoDateKey();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(label)) return label;
-  const parsed = new Date(label);
+  const str = String(label).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  const parsed = new Date(str);
   if (!Number.isNaN(parsed.getTime())) return getIsoDateKey(parsed);
   return getIsoDateKey();
 }
@@ -1382,7 +1483,6 @@ async function syncFromSupabaseBackend() {
       };
     });
 
-    // Keep any local students not yet returned by backend
     studentsData.forEach(ls => {
       const exists = merged.some(m => m.id.toLowerCase() === String(ls.id || '').trim().toLowerCase());
       if (!exists) merged.push(ls);
@@ -1419,6 +1519,7 @@ async function syncFromSupabaseBackend() {
 let studentsData = [];
 let attendanceHistory = [];
 let blockSessionMeta = {};
+let lastDeletedRecord = null;
 let activeBlock = '';
 let selectedReportBlock = null;
 let scannedIndex = 0;
@@ -1464,17 +1565,18 @@ function getStatusBadgeClass(status) {
 
 function applyStatusToStudent(student, chosenStatus, recordTime = true) {
   if (!student) return;
+  const nowObj = new Date();
   const blk = normalizeBlockName(student.block || activeBlock);
   student.block = blk;
   student.room = blk;
   const prevWasPresent = student.status === 'Present' || student.status === 'Late';
   student.status = chosenStatus;
-  student.dateRecorded = getDetectedDateLabel();
-  student.dateKey = getIsoDateKey();
+  student.dateRecorded = getDetectedDateLabel(nowObj);
+  student.dateKey = getIsoDateKey(nowObj);
 
   if (chosenStatus === 'Present' || chosenStatus === 'Late') {
     if (recordTime) {
-      student.timeIn = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      student.timeIn = formatCurrentLocalTime(nowObj);
     }
     if (!prevWasPresent && !student.checkedInToday) {
       student.presentDays = (Number(student.presentDays) || 0) + 1;
@@ -1758,9 +1860,10 @@ function renderBlockListSelector() {
   const meta = getBlockSession(activeBlock);
   if (sessionLabelEl) {
     if (meta && meta.ended) {
-      sessionLabelEl.innerText = `Session Ended (${getDetectedDateLabel()})`;
+      const endTimeStr = meta.endedAt ? formatCurrentLocalTime(new Date(meta.endedAt)) : '';
+      sessionLabelEl.innerText = `Session Ended ${endTimeStr ? `at ${endTimeStr}` : ''} (${getDetectedDateLabel()})`;
     } else if (meta && meta.startedAt) {
-      const startTimeText = new Date(meta.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const startTimeText = formatCurrentLocalTime(new Date(meta.startedAt));
       sessionLabelEl.innerText = `Session Active • Started ${startTimeText}`;
     } else {
       sessionLabelEl.innerText = `Session: Ready (${getDetectedDateLabel()})`;
@@ -1815,7 +1918,7 @@ function renderDashboardTable(dataList) {
           <button type="button" onclick="openStudentQrModal(${globalIndex})" title="Show Student QR Code" class="w-7 h-7 rounded-full bg-indigo-100 hover:bg-indigo-200 text-[#1d28c2] flex items-center justify-center text-xs transition shrink-0">
             <i class="fa-solid fa-qrcode"></i>
           </button>
-          <button type="button" onclick="openEditStudentModal(${globalIndex})" title="Edit Student Info" class="w-7 h-7 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-800 flex items-center justify-center text-xs transition shrink-0">
+          <button type="button" onclick="openEditStudentModal(${globalIndex})" title="Edit or Delete Student" class="w-7 h-7 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-800 flex items-center justify-center text-xs transition shrink-0">
             <i class="fa-solid fa-pen"></i>
           </button>
         </div>
@@ -2181,6 +2284,7 @@ async function handleAddStudentSubmit(e) {
     return;
   }
 
+  const nowObj = new Date();
   const newStudent = {
     name: fullName,
     id: studentId,
@@ -2188,8 +2292,8 @@ async function handleAddStudentSubmit(e) {
     block: block,
     room: block,
     timeIn: '--:--',
-    dateRecorded: getDetectedDateLabel(),
-    dateKey: getIsoDateKey(),
+    dateRecorded: getDetectedDateLabel(nowObj),
+    dateKey: getIsoDateKey(nowObj),
     status: 'Absent',
     presentDays: 0,
     absentCount: 0,
@@ -2248,18 +2352,62 @@ function closeEditStudentModal() {
   document.getElementById('edit-student-modal').classList.add('hidden');
 }
 
+async function handleDeleteStudentFromModal() {
+  const idx = Number(document.getElementById('edit-student-index').value);
+  const student = studentsData[idx];
+  if (!student) return;
+
+  const targetId = String(student.id || '').trim();
+  const targetBlk = normalizeBlockName(student.block);
+  const confirmed = confirm(`Delete "${student.name}" (${targetId}) from Block ${targetBlk}? You can restore it right after.`);
+  if (!confirmed) return;
+
+  const matchingHistory = attendanceHistory.filter(
+    h => String(h.id || '').trim().toLowerCase() === targetId.toLowerCase()
+      && normalizeBlockName(h.block || h.room) === targetBlk
+  );
+
+  lastDeletedRecord = {
+    student: { ...student },
+    historyEntries: matchingHistory.map(h => ({ ...h }))
+  };
+
+  studentsData.splice(idx, 1);
+  removeHistoryForStudent(targetId, targetBlk);
+  ensureActiveBlockValid();
+  updateRestoreBanner();
+  renderAllViews();
+  syncScannedStudentCard(false);
+  closeEditStudentModal();
+
+  try {
+    await fetch('/api/delete_student.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_no: targetId,
+        room_code: targetBlk,
+        delete_student_profile: true,
+        prof_email: getCurrentProfScopeKey()
+      })
+    });
+  } catch (err) {}
+}
+
 async function handleEditStudentSubmit(e) {
   e.preventDefault();
   const idx = Number(document.getElementById('edit-student-index').value);
   const student = studentsData[idx];
   if (!student) return;
   const originalId = student.id;
+  const originalBlock = normalizeBlockName(student.block);
   const idInput = document.getElementById('edit-student-id');
   const nextId = enforceStudentIdDigitLimit(idInput).trim();
   if (getDigitCount(nextId) === 0 || getDigitCount(nextId) > 10) {
     alert('Student ID must contain up to 10 numbers.');
     return;
   }
+  const nowObj = new Date();
   student.name = document.getElementById('edit-student-name').value.trim() || student.name;
   student.id = nextId;
   student.course = document.getElementById('edit-student-course').value.trim() || student.course;
@@ -2268,8 +2416,12 @@ async function handleEditStudentSubmit(e) {
   student.timeIn = document.getElementById('edit-student-timein').value.trim() || student.timeIn;
   student.status = document.getElementById('edit-student-status').value || student.status;
   student.checkedInToday = (student.status === 'Present' || student.status === 'Late');
-  student.dateRecorded = getDetectedDateLabel();
-  student.dateKey = getIsoDateKey();
+  if (!student.dateKey) student.dateKey = getIsoDateKey(nowObj);
+  if (!student.dateRecorded) student.dateRecorded = getDetectedDateLabel(nowObj);
+
+  if (originalId.toLowerCase() !== nextId.toLowerCase() || originalBlock !== student.block) {
+    removeHistoryForStudent(originalId, originalBlock);
+  }
 
   try {
     await fetch('/api/update_student.php', {
@@ -2355,7 +2507,7 @@ function syncScannedStudentCard(isInvalid = false) {
   document.getElementById('scanned-student-id').innerText = `Student ID: ${current.id}`;
   document.getElementById('scanned-student-course').innerText = current.course === 'BSIT' ? 'BS Information Technology' : current.course;
   document.getElementById('scanned-student-block').innerText = `Block: ${normalizeBlockName(current.block)}`;
-  if (metaEl) metaEl.innerText = `Recorded: ${current.dateRecorded || getDetectedDateLabel()} ${current.timeIn || '--:--'}`;
+  if (metaEl) metaEl.innerText = `Date: ${current.dateRecorded || getDetectedDateLabel()} • Time-In: ${current.timeIn || '--:--'}`;
   updateVerificationBadge(current.status, false);
 }
 
@@ -2447,8 +2599,8 @@ async function processScannedQrCode(decodedText) {
   }
 
   const autoStatus = getAutoCheckInStatusForBlock(studentBlock);
+  const nowObj = new Date();
 
-  // Match by Student ID first so a scanned student is never misclassified
   let targetStudent = studentsData.find(
     s => String(s.id || '').trim().toLowerCase() === normalizedCode
   );
@@ -2461,8 +2613,8 @@ async function processScannedQrCode(decodedText) {
       block: studentBlock,
       room: studentBlock,
       timeIn: '--:--',
-      dateRecorded: getDetectedDateLabel(),
-      dateKey: getIsoDateKey(),
+      dateRecorded: getDetectedDateLabel(nowObj),
+      dateKey: getIsoDateKey(nowObj),
       status: 'Absent',
       presentDays: 0,
       absentCount: 0,
@@ -2507,8 +2659,9 @@ async function handleEndSession() {
     return;
   }
 
-  const todayKey = getIsoDateKey();
-  const todayLabel = getDetectedDateLabel();
+  const nowObj = new Date();
+  const todayKey = getIsoDateKey(nowObj);
+  const todayLabel = getDetectedDateLabel(nowObj);
   let newlyMarkedAbsent = 0;
 
   for (const st of blockStudents) {
@@ -2530,17 +2683,17 @@ async function handleEndSession() {
   const session = getBlockSession(targetBlock) || {
     block: targetBlock,
     dateKey: todayKey,
-    startedAt: Date.now()
+    startedAt: nowObj.getTime()
   };
   session.active = false;
   session.ended = true;
-  session.endedAt = Date.now();
+  session.endedAt = nowObj.getTime();
   blockSessionMeta[targetBlock] = session;
   saveSessionMeta();
 
   renderAllViews();
   syncScannedStudentCard(false);
-  alert(`Session ended for Block ${targetBlock} (${todayLabel}). Students who did not scan their QR code (${newlyMarkedAbsent}) have been marked as Absent.`);
+  alert(`Session ended for Block ${targetBlock} (${todayLabel} at ${formatCurrentLocalTime(nowObj)}). Students who did not scan their QR code (${newlyMarkedAbsent}) have been marked as Absent.`);
 }
 
 function startFrameQrDecoder(videoEl) {
@@ -2692,6 +2845,7 @@ function renderAllViews() {
   renderBlockListSelector();
   updateCounters();
   renderNotificationsList();
+  updateRestoreBanner();
   renderDashboardTable(getStudentsForBlock(activeBlock));
   renderReportBlockPicker();
   renderReportTable(getFilteredReportRecords());
@@ -2700,6 +2854,17 @@ function renderAllViews() {
 function buildNlpReply(promptText) {
   const q = promptText.trim();
   const lower = q.toLowerCase();
+
+  // Check for out-of-scope / non-system general knowledge or unrelated topics
+  const outOfScopePattern = /\b(weather|forecast|recipe|cook|movie|song|lyrics|joke|president|news|sports|basketball|nba|math|solve|equation|capital of|who is|history of|physics|chemistry|coding|python|html|css|sql|translate|meaning of)\b/i;
+  const hasSystemKeyword = /\b(attendance|present|late|absent|block|student|id|qr|scan|check.?in|session|start session|end session|report|calendar|date|time|today|rate|percent|summary|prof|professor|delete|restore)\b/i.test(lower);
+  if (outOfScopePattern.test(lower) && !hasSystemKeyword) {
+    return `That question is outside the scope of the Attendance AI Assistant. I can only help with attendance records, blocks, student check-in status, session rules (15-minute late grace period, Start/End Session), reports, and current system date/time.`;
+  }
+
+  if (/\b(help|what can you do|commands|rules|late policy|grace period|how does)\b/.test(lower)) {
+    return `I can answer questions about your attendance system: Present/Late/Absent counts per block, specific student status & time-in, attendance rate, recorded blocks, Start/End Session (15-minute late window after Start Session), and today's date/time (${getDetectedDateLabel()} • ${formatCurrentLocalTime()}).`;
+  }
 
   let targetBlock = activeBlock;
   const availableBlocks = getUniqueBlocks();
@@ -2715,7 +2880,7 @@ function buildNlpReply(promptText) {
   }
 
   const scopedStudents = targetBlock ? getStudentsForBlock(targetBlock) : studentsData;
-  const blockDisplay = targetBlock ? `Block ${targetBlock}` : 'your classes';
+  const blockDisplay = targetBlock ? `Block ${targetBlock}` : 'your recorded blocks';
 
   const presentList = scopedStudents.filter(s => s.status === 'Present');
   const lateList = scopedStudents.filter(s => s.status === 'Late');
@@ -2727,58 +2892,58 @@ function buildNlpReply(promptText) {
   const total = scopedStudents.length;
   const rate = total > 0 ? Math.round(((p + l) / total) * 100) + '%' : '0%';
 
-  if (/\b(date today|day|what day|what date)\b/.test(lower)) {
+  if (/\b(date today|what day|what date|date)\b/.test(lower)) {
     return `Today is ${getDetectedFullDateText()} (${getDetectedDateLabel()}). Active block: ${targetBlock || 'None yet'}.`;
   }
   if (/\b(time|clock|what time)\b/.test(lower)) {
-    return `Current time is ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} on ${getDetectedDateLabel()}.`;
+    return `Current local time is ${formatCurrentLocalTime()} on ${getDetectedFullDateText()} (${getDetectedDateLabel()}).`;
   }
   if (/\b(blocks|list of blocks|all blocks|what blocks)\b/.test(lower)) {
     if (!availableBlocks.length) {
-      return 'There are no blocks recorded under your account yet.';
+      return 'No blocks are recorded under your account yet. Start a session or scan a student QR code first.';
     }
     return `Recorded blocks (${availableBlocks.length}): ${availableBlocks.join(', ')}.`;
   }
 
   const matchedStudent = studentsData.find(s =>
-    lower.includes(s.id.toLowerCase()) ||
-    s.name.toLowerCase().split(/[\s,]+/).filter(part => part.length >= 3).some(part => lower.includes(part))
+    lower.includes(String(s.id || '').toLowerCase()) ||
+    String(s.name || '').toLowerCase().split(/[\s,]+/).filter(part => part.length >= 3).some(part => lower.includes(part))
   );
   if (matchedStudent && (lower.includes('student') || lower.includes('id') || lower.includes('status') || lower.includes('where') || lower.includes('check') || lower.includes('who') || lower.includes('is ') || /\d{4}-\d+/.test(lower))) {
-    return `${matchedStudent.name} (${matchedStudent.id}) in Block ${normalizeBlockName(matchedStudent.block)} is ${matchedStudent.status} • Time-In: ${matchedStudent.timeIn} • Date: ${matchedStudent.dateRecorded || getDetectedDateLabel()}.`;
+    return `${matchedStudent.name} (${matchedStudent.id}) in Block ${normalizeBlockName(matchedStudent.block)} is ${matchedStudent.status} • Time-In: ${matchedStudent.timeIn || '--:--'} • Date: ${matchedStudent.dateRecorded || getDetectedDateLabel()}.`;
   }
 
   if (/\babsent\b/.test(lower)) {
-    if (!total) return `${blockDisplay} has no students recorded yet.`;
+    if (!total) return `I don't have student records for ${blockDisplay} yet.`;
     return a > 0
-      ? `${blockDisplay} has ${a} absent: ${absentList.map(s => `${s.name} (${s.id})`).join(', ')}.`
+      ? `${blockDisplay} has ${a} absent (${getDetectedDateLabel()}): ${absentList.map(s => `${s.name} (${s.id})`).join(', ')}.`
       : `${blockDisplay} has 0 absent students on ${getDetectedDateLabel()}.`;
   }
 
   if (/\blate\b/.test(lower)) {
-    if (!total) return `${blockDisplay} has no students recorded yet.`;
+    if (!total) return `I don't have student records for ${blockDisplay} yet.`;
     return l > 0
-      ? `${blockDisplay} has ${l} late: ${lateList.map(s => `${s.name} (${s.timeIn})`).join(', ')}.`
+      ? `${blockDisplay} has ${l} late (${getDetectedDateLabel()}): ${lateList.map(s => `${s.name} (${s.timeIn})`).join(', ')}.`
       : `${blockDisplay} has 0 late students on ${getDetectedDateLabel()}.`;
   }
 
   if (/\b(present|here|attended|who is in|who are in)\b/.test(lower)) {
-    if (!total) return `${blockDisplay} has no students recorded yet.`;
+    if (!total) return `I don't have student records for ${blockDisplay} yet.`;
     return p > 0
       ? `${blockDisplay} has ${p} present (${presentList.map(s => `${s.name} at ${s.timeIn}`).join(', ')}) out of ${total} students.`
-      : `${blockDisplay} has 0 present students out of ${total}.`;
+      : `${blockDisplay} has 0 present students out of ${total} on ${getDetectedDateLabel()}.`;
   }
 
   if (/\b(rate|percent|percentage|summary|total|how many|count|report|status)\b/.test(lower)) {
-    if (!total) return `${blockDisplay} has no students recorded yet.`;
+    if (!total) return `I don't have attendance data for ${blockDisplay} yet.`;
     return `${blockDisplay} summary (${getDetectedDateLabel()}): ${p} present, ${l} late, ${a} absent out of ${total} students (${rate} attendance rate).`;
   }
 
   if (!total) {
-    return 'No students or blocks have been recorded under your account yet. Once students scan their QR codes, you can ask about their attendance status, late arrivals, absences, and block summaries.';
+    return `No student records are available yet for ${blockDisplay}. Once students are added or scanned, I can report their Present, Late, and Absent status, time-in, and block summary.`;
   }
 
-  return `${blockDisplay} (${getDetectedDateLabel()}) has ${p} present, ${l} late, and ${a} absent out of ${total} total students (${rate} attendance rate).`;
+  return `${blockDisplay} (${getDetectedDateLabel()}) has ${p} present, ${l} late, and ${a} absent out of ${total} total students (${rate} attendance rate). If you need something outside attendance records, please note that is outside my scope.`;
 }
 
 async function executeAiPrompt(promptText) {
