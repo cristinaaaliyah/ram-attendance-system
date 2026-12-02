@@ -551,10 +551,14 @@ def assistant(
 
 
 @app.get("/api/students")
-def list_students(prof_email: str = Query(default="")):
+def list_students(
+    prof_email: str = Query(default=""),
+    recorded_date: str = Query(default="")
+):
     try:
         client = database()
         clean_prof = normalize_prof_email(prof_email)
+        clean_date = recorded_date.strip()
         if not clean_prof:
             return {"ok": True, "students": [], "attendance": []}
 
@@ -565,18 +569,51 @@ def list_students(prof_email: str = Query(default="")):
             .order("full_name")
             .execute()
         )
-        attendance_res = (
+        att_query = (
             client.table("attendance")
             .select("*")
             .eq("prof_email", clean_prof)
-            .order("id", desc=False)
-            .execute()
         )
+        if clean_date:
+            att_query = att_query.eq("recorded_date", clean_date)
+
+        attendance_res = att_query.order("id", desc=False).execute()
         return {
             "ok": True,
             "students": students_res.data or [],
             "attendance": attendance_res.data or []
         }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+class StudentPortalProfileRequest(BaseModel):
+    student_no: str
+    full_name: str
+    course: str = "BSIT"
+    block_code: str
+
+
+@app.post("/api/student_profile")
+def save_student_portal_profile(payload: StudentPortalProfileRequest):
+    try:
+        student_no = validate_student_digits(payload.student_no)
+        clean_block = payload.block_code.strip().upper()
+        if not clean_block:
+            raise HTTPException(status_code=400, detail="Block is required.")
+
+        row_data = {
+            "student_no": student_no,
+            "full_name": payload.full_name.strip(),
+            "course": (payload.course or "BSIT").strip(),
+            "block_code": clean_block,
+            "room_code": clean_block,
+            "qr_payload": student_no,
+        }
+        result = database().table("students").upsert(row_data, on_conflict="student_no").execute()
+        return {"ok": True, "student": result.data[0] if result.data else None}
     except HTTPException:
         raise
     except Exception as exc:

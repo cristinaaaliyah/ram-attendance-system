@@ -2851,23 +2851,157 @@ function renderAllViews() {
   renderReportTable(getFilteredReportRecords());
 }
 
+function escapeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function parseTimeToMinutes(timeStr) {
+  if (!timeStr || timeStr === '--:--') return null;
+  const m = String(timeStr).trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i);
+  if (!m) return null;
+  let hours = parseInt(m[1], 10);
+  const mins = parseInt(m[2], 10);
+  const mer = (m[3] || '').toUpperCase();
+  if (mer === 'PM' && hours !== 12) hours += 12;
+  if (mer === 'AM' && hours === 12) hours = 0;
+  return hours * 60 + mins;
+}
+
+function extractTargetDateFromQuery(q) {
+  const lower = q.toLowerCase();
+  const now = new Date();
+
+  if (/\byesterday\b/.test(lower)) {
+    const y = new Date(now);
+    y.setDate(y.getDate() - 1);
+    return { dateKey: getIsoDateKey(y), label: getDetectedDateLabel(y) };
+  }
+  if (/\btoday\b/.test(lower)) {
+    return { dateKey: getIsoDateKey(now), label: getDetectedDateLabel(now) };
+  }
+
+  // Match ISO date YYYY-MM-DD
+  const isoMatch = q.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+  if (isoMatch) {
+    const parsed = new Date(isoMatch[1] + 'T00:00:00');
+    if (!Number.isNaN(parsed.getTime())) {
+      return { dateKey: isoMatch[1], label: getDetectedDateLabel(parsed) };
+    }
+  }
+
+  // Match "02 Dec 26", "Dec 2, 2026", "December 2"
+  const monthNames = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+  const dmy = q.match(new RegExp(`\\b(\\d{1,2})\\s+(${monthNames})(?:\\s+(\\d{2,4}))?\\b`, 'i'));
+  const mdy = q.match(new RegExp(`\\b(${monthNames})\\s+(\\d{1,2})(?:,?\\s+(\\d{2,4}))?\\b`, 'i'));
+
+  const monthMap = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  let day = null, monIdx = null, yr = now.getFullYear();
+
+  if (dmy) {
+    day = parseInt(dmy[1], 10);
+    monIdx = monthMap[dmy[2].slice(0, 3).toLowerCase()];
+    if (dmy[3]) yr = dmy[3].length === 2 ? 2000 + parseInt(dmy[3], 10) : parseInt(dmy[3], 10);
+  } else if (mdy) {
+    monIdx = monthMap[mdy[1].slice(0, 3).toLowerCase()];
+    day = parseInt(mdy[2], 10);
+    if (mdy[3]) yr = mdy[3].length === 2 ? 2000 + parseInt(mdy[3], 10) : parseInt(mdy[3], 10);
+  }
+
+  if (day !== null && monIdx !== null) {
+    const dObj = new Date(yr, monIdx, day);
+    if (!Number.isNaN(dObj.getTime())) {
+      return { dateKey: getIsoDateKey(dObj), label: getDetectedDateLabel(dObj) };
+    }
+  }
+  return null;
+}
+
+function findMatchingStudents(q, dataset) {
+  const lower = q.toLowerCase();
+  const stopWords = new Set([
+    'who', 'what', 'when', 'where', 'how', 'why', 'the', 'and', 'for', 'are', 'was', 'were',
+    'has', 'have', 'had', 'from', 'with', 'show', 'list', 'tell', 'give', 'check', 'find',
+    'status', 'student', 'students', 'block', 'class', 'present', 'late', 'absent', 'today',
+    'yesterday', 'report', 'summary', 'attendance', 'time', 'rate', 'all', 'bsit', 'bscs'
+  ]);
+
+  // 1. Exact ID match first (e.g., 2024-113678)
+  const idMatches = dataset.filter(s => s.id && lower.includes(String(s.id).toLowerCase()));
+  if (idMatches.length) return idMatches;
+
+  // 2. Full name substring match
+  const fullMatches = dataset.filter(s => s.name && lower.includes(String(s.name).toLowerCase()));
+  if (fullMatches.length) return fullMatches;
+
+  // 3. Token-level word boundary match (ignores short prefixes/stopwords)
+  const queryTokens = lower
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter(w => w.length >= 3 && !stopWords.has(w));
+
+  if (!queryTokens.length) return [];
+
+  return dataset.filter(s => {
+    const nameTokens = String(s.name || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 3);
+    return queryTokens.some(qt => nameTokens.includes(qt));
+  });
+}
+
+function formatStudentBullets(list, showTime = true) {
+  return `<ul class="list-disc pl-5 mt-1.5 space-y-1 text-xs sm:text-sm">
+    ${list.map(s => {
+      const badgeColor = s.status === 'Present'
+        ? 'text-emerald-700'
+        : s.status === 'Late'
+          ? 'text-amber-700'
+          : 'text-rose-700';
+      const timePart = showTime && s.timeIn && s.timeIn !== '--:--' ? ` • Time-In: <b>${escapeHtml(s.timeIn)}</b>` : '';
+      return `<li><b>${escapeHtml(s.name)}</b> (${escapeHtml(s.id)}) — <span class="font-bold ${badgeColor}">${escapeHtml(s.status)}</span>${timePart}</li>`;
+    }).join('')}
+  </ul>`;
+}
+
 function buildNlpReply(promptText) {
   const q = promptText.trim();
   const lower = q.toLowerCase();
 
-  // Check for out-of-scope / non-system general knowledge or unrelated topics
-  const outOfScopePattern = /\b(weather|forecast|recipe|cook|movie|song|lyrics|joke|president|news|sports|basketball|nba|math|solve|equation|capital of|who is|history of|physics|chemistry|coding|python|html|css|sql|translate|meaning of)\b/i;
-  const hasSystemKeyword = /\b(attendance|present|late|absent|block|student|id|qr|scan|check.?in|session|start session|end session|report|calendar|date|time|today|rate|percent|summary|prof|professor|delete|restore)\b/i.test(lower);
-  if (outOfScopePattern.test(lower) && !hasSystemKeyword) {
-    return `That question is outside the scope of the Attendance AI Assistant. I can only help with attendance records, blocks, student check-in status, session rules (15-minute late grace period, Start/End Session), reports, and current system date/time.`;
+  // 1. Help / Capabilities
+  if (/\b(help|what can you do|commands|how does|late policy|grace period|rules)\b/.test(lower)) {
+    return `
+      <div class="space-y-1.5">
+        <div class="font-extrabold text-slate-900">Here is what I can answer accurately:</div>
+        <ul class="list-disc pl-5 space-y-1 text-xs sm:text-sm">
+          <li><b>Attendance Counts:</b> "How many are present, late, or absent in ICS-01-502P?"</li>
+          <li><b>Student Lookup:</b> "What is Juan Dela Cruz's status?" or "Check ID 2024-113678"</li>
+          <li><b>Roster & Courses:</b> "List all students in ICS-01-502P" or "Show BSIT students"</li>
+          <li><b>Time Analytics:</b> "Who arrived earliest?" or "Who checked in latest?"</li>
+          <li><b>Historical Dates:</b> "Who was absent yesterday?" or "Report for ${getDetectedDateLabel()}"</li>
+          <li><b>Session Rule:</b> Scans within <b>15 minutes</b> of Start Session = <b>Present</b>; after 15 minutes = <b>Late</b>.</li>
+        </ul>
+      </div>`;
   }
 
-  if (/\b(help|what can you do|commands|rules|late policy|grace period|how does)\b/.test(lower)) {
-    return `I can answer questions about your attendance system: Present/Late/Absent counts per block, specific student status & time-in, attendance rate, recorded blocks, Start/End Session (15-minute late window after Start Session), and today's date/time (${getDetectedDateLabel()} • ${formatCurrentLocalTime()}).`;
+  // 2. Date & Time Queries
+  if (/\b(what date|date today|what day is it|today'?s date)\b/.test(lower)) {
+    return `Today is <b>${escapeHtml(getDetectedFullDateText())}</b> (<b>${escapeHtml(getDetectedDateLabel())}</b>). Active block: <b>${escapeHtml(activeBlock || 'None selected')}</b>.`;
+  }
+  if (/\b(what time|current time|time now|clock)\b/.test(lower)) {
+    return `The current local time is <b>${escapeHtml(formatCurrentLocalTime())}</b> on <b>${escapeHtml(getDetectedFullDateText())}</b>.`;
   }
 
-  let targetBlock = activeBlock;
+  // 3. Resolve Target Block (Explicit block name > "all blocks" > Active Block)
   const availableBlocks = getUniqueBlocks();
+  const askAllBlocks = /\b(all blocks|every block|overall|entire school|across blocks)\b/.test(lower);
+  let targetBlock = askAllBlocks ? '' : activeBlock;
+
   for (const blk of availableBlocks) {
     if (lower.includes(blk.toLowerCase())) {
       targetBlock = blk;
@@ -2875,75 +3009,170 @@ function buildNlpReply(promptText) {
     }
   }
   const blockRegexMatch = q.match(/\b([a-z]{2,6}-\d{2}-[a-z0-9]{2,6})\b/i);
-  if (blockRegexMatch) {
+  if (blockRegexMatch && !askAllBlocks) {
     targetBlock = blockRegexMatch[1].toUpperCase();
   }
 
-  const scopedStudents = targetBlock ? getStudentsForBlock(targetBlock) : studentsData;
-  const blockDisplay = targetBlock ? `Block ${targetBlock}` : 'your recorded blocks';
+  // List all blocks command
+  if (/\b(list of blocks|all blocks|what blocks|recorded blocks|show blocks)\b/.test(lower) && !/\b(present|late|absent|rate|summary|students)\b/.test(lower)) {
+    if (!availableBlocks.length) {
+      return `No blocks are recorded yet. Click <b>Start Session</b> or scan a student QR code first.`;
+    }
+    return `<b>Recorded Blocks (${availableBlocks.length}):</b> ${availableBlocks.map(b => `<span class="inline-block bg-slate-200 px-2 py-0.5 rounded-md font-bold text-xs mr-1">${escapeHtml(b)}</span>`).join('')}`;
+  }
 
-  const presentList = scopedStudents.filter(s => s.status === 'Present');
-  const lateList = scopedStudents.filter(s => s.status === 'Late');
-  const absentList = scopedStudents.filter(s => s.status === 'Absent');
+  // 4. Resolve Date Scope (Historical vs Live Today)
+  const dateFilter = extractTargetDateFromQuery(q);
+  const todayKey = getIsoDateKey();
+  const isHistoricalQuery = dateFilter && dateFilter.dateKey !== todayKey;
 
+  let dataset = isHistoricalQuery
+    ? attendanceHistory.filter(h => h.dateKey === dateFilter.dateKey)
+    : studentsData;
+
+  const dateLabelDisplay = dateFilter ? dateFilter.label : getDetectedDateLabel();
+
+  if (targetBlock) {
+    dataset = dataset.filter(s => normalizeBlockName(s.block || s.room) === normalizeBlockName(targetBlock));
+  }
+
+  // Optional Course Filter (e.g., BSIT, BSCS, BSIS)
+  const courseMatch = q.match(/\b(bsit|bscs|bsis|bshm|bsba|beed|bsed)\b/i);
+  const targetCourse = courseMatch ? courseMatch[1].toUpperCase() : null;
+  if (targetCourse) {
+    dataset = dataset.filter(s => String(s.course || '').toUpperCase() === targetCourse);
+  }
+
+  const scopeLabel = `${targetBlock ? `Block <b>${escapeHtml(targetBlock)}</b>` : '<b>All Blocks</b>'}${targetCourse ? ` (${escapeHtml(targetCourse)})` : ''} • <b>${escapeHtml(dateLabelDisplay)}</b>`;
+
+  // 5. Specific Student Lookup (searches full roster if not found in narrowed block)
+  const searchPool = dataset.length ? dataset : (isHistoricalQuery ? attendanceHistory.filter(h => h.dateKey === dateFilter.dateKey) : studentsData);
+  const matchedStudents = findMatchingStudents(q, searchPool);
+
+  if (matchedStudents.length > 0 && !/\b(all students|everyone|roster|list students)\b/.test(lower)) {
+    if (matchedStudents.length === 1) {
+      const s = matchedStudents[0];
+      const badgeColor = s.status === 'Present' ? 'text-emerald-700' : s.status === 'Late' ? 'text-amber-700' : 'text-rose-700';
+      return `
+        <div class="space-y-1">
+          <div class="font-extrabold text-slate-900">${escapeHtml(s.name)} <span class="text-slate-500 font-semibold">(${escapeHtml(s.id)})</span></div>
+          <div class="text-xs sm:text-sm">
+            • <b>Status:</b> <span class="font-extrabold ${badgeColor}">${escapeHtml(s.status)}</span><br>
+            • <b>Block & Course:</b> ${escapeHtml(normalizeBlockName(s.block || s.room))} • ${escapeHtml(s.course || 'BSIT')}<br>
+            • <b>Time-In:</b> ${escapeHtml(s.timeIn || '--:--')} (${escapeHtml(s.dateRecorded || dateLabelDisplay)})
+          </div>
+        </div>`;
+    }
+    return `<div>Found <b>${matchedStudents.length}</b> matching students:</div>${formatStudentBullets(matchedStudents, true)}`;
+  }
+
+  // 6. Session Status Query
+  if (/\b(session|started|ended|active)\b/.test(lower) && targetBlock) {
+    const meta = getBlockSession(targetBlock);
+    if (!meta) {
+      return `No session has been started yet for <b>Block ${escapeHtml(targetBlock)}</b> today (${escapeHtml(getDetectedDateLabel())}).`;
+    }
+    if (meta.ended) {
+      return `Session for <b>Block ${escapeHtml(targetBlock)}</b> <b>ended</b> at <b>${escapeHtml(formatCurrentLocalTime(new Date(meta.endedAt)))}</b>.`;
+    }
+    return `Session for <b>Block ${escapeHtml(targetBlock)}</b> is <b>Active</b> (started at <b>${escapeHtml(formatCurrentLocalTime(new Date(meta.startedAt)))}</b>).`;
+  }
+
+  // Guard if dataset is empty
+  if (!dataset.length) {
+    if (isHistoricalQuery) {
+      return `No attendance records were found for ${scopeLabel}.`;
+    }
+    return `No student records found for ${scopeLabel}. Add students or scan their QR codes to begin tracking.`;
+  }
+
+  // 7. Time Analytics (Earliest / Latest / Most Absences)
+  if (/\b(earliest|first to arrive|first student|first check)\b/.test(lower)) {
+    const timed = dataset
+      .map(s => ({ s, mins: parseTimeToMinutes(s.timeIn) }))
+      .filter(x => x.mins !== null)
+      .sort((a, b) => a.mins - b.mins);
+    if (!timed.length) return `No students have checked in with a recorded time yet in ${scopeLabel}.`;
+    const first = timed[0].s;
+    return `Earliest check-in in ${scopeLabel}: <b>${escapeHtml(first.name)}</b> (${escapeHtml(first.id)}) at <b>${escapeHtml(first.timeIn)}</b> (${escapeHtml(first.status)}).`;
+  }
+
+  if (/\b(latest|last to arrive|last student|most recent)\b/.test(lower)) {
+    const timed = dataset
+      .map(s => ({ s, mins: parseTimeToMinutes(s.timeIn) }))
+      .filter(x => x.mins !== null)
+      .sort((a, b) => b.mins - a.mins);
+    if (!timed.length) return `No students have checked in with a recorded time yet in ${scopeLabel}.`;
+    const last = timed[0].s;
+    return `Latest check-in in ${scopeLabel}: <b>${escapeHtml(last.name)}</b> (${escapeHtml(last.id)}) at <b>${escapeHtml(last.timeIn)}</b> (${escapeHtml(last.status)}).`;
+  }
+
+  if (/\b(most absent|highest absent|frequent absent|warning|at risk)\b/.test(lower)) {
+    const ranked = [...dataset]
+      .filter(s => (Number(s.absentCount) || (s.status === 'Absent' ? 1 : 0)) > 0)
+      .sort((a, b) => (Number(b.absentCount) || 0) - (Number(a.absentCount) || 0));
+    if (!ranked.length) return `Great news — no students have recorded absences in ${scopeLabel}.`;
+    return `<div><b>Students with Absences</b> (${scopeLabel}):</div>` +
+      `<ul class="list-disc pl-5 mt-1.5 space-y-1 text-xs sm:text-sm">${ranked.slice(0, 5).map(s =>
+        `<li><b>${escapeHtml(s.name)}</b> (${escapeHtml(s.id)}) — <b>${Number(s.absentCount) || 1}</b> absence(s)</li>`
+      ).join('')}</ul>`;
+  }
+
+  // 8. Status Breakdown & Filtering
+  const presentList = dataset.filter(s => s.status === 'Present');
+  const lateList = dataset.filter(s => s.status === 'Late');
+  const absentList = dataset.filter(s => s.status === 'Absent');
   const p = presentList.length;
   const l = lateList.length;
   const a = absentList.length;
-  const total = scopedStudents.length;
-  const rate = total > 0 ? Math.round(((p + l) / total) * 100) + '%' : '0%';
-
-  if (/\b(date today|what day|what date|date)\b/.test(lower)) {
-    return `Today is ${getDetectedFullDateText()} (${getDetectedDateLabel()}). Active block: ${targetBlock || 'None yet'}.`;
-  }
-  if (/\b(time|clock|what time)\b/.test(lower)) {
-    return `Current local time is ${formatCurrentLocalTime()} on ${getDetectedFullDateText()} (${getDetectedDateLabel()}).`;
-  }
-  if (/\b(blocks|list of blocks|all blocks|what blocks)\b/.test(lower)) {
-    if (!availableBlocks.length) {
-      return 'No blocks are recorded under your account yet. Start a session or scan a student QR code first.';
-    }
-    return `Recorded blocks (${availableBlocks.length}): ${availableBlocks.join(', ')}.`;
-  }
-
-  const matchedStudent = studentsData.find(s =>
-    lower.includes(String(s.id || '').toLowerCase()) ||
-    String(s.name || '').toLowerCase().split(/[\s,]+/).filter(part => part.length >= 3).some(part => lower.includes(part))
-  );
-  if (matchedStudent && (lower.includes('student') || lower.includes('id') || lower.includes('status') || lower.includes('where') || lower.includes('check') || lower.includes('who') || lower.includes('is ') || /\d{4}-\d+/.test(lower))) {
-    return `${matchedStudent.name} (${matchedStudent.id}) in Block ${normalizeBlockName(matchedStudent.block)} is ${matchedStudent.status} • Time-In: ${matchedStudent.timeIn || '--:--'} • Date: ${matchedStudent.dateRecorded || getDetectedDateLabel()}.`;
-  }
+  const total = dataset.length;
+  const rate = Math.round(((p + l) / total) * 100) + '%';
 
   if (/\babsent\b/.test(lower)) {
-    if (!total) return `I don't have student records for ${blockDisplay} yet.`;
     return a > 0
-      ? `${blockDisplay} has ${a} absent (${getDetectedDateLabel()}): ${absentList.map(s => `${s.name} (${s.id})`).join(', ')}.`
-      : `${blockDisplay} has 0 absent students on ${getDetectedDateLabel()}.`;
+      ? `<div><b>Absent (${a}/${total})</b> in ${scopeLabel}:</div>${formatStudentBullets(absentList, false)}`
+      : `<b>0 absent</b> out of ${total} students in ${scopeLabel}.`;
   }
 
   if (/\blate\b/.test(lower)) {
-    if (!total) return `I don't have student records for ${blockDisplay} yet.`;
     return l > 0
-      ? `${blockDisplay} has ${l} late (${getDetectedDateLabel()}): ${lateList.map(s => `${s.name} (${s.timeIn})`).join(', ')}.`
-      : `${blockDisplay} has 0 late students on ${getDetectedDateLabel()}.`;
+      ? `<div><b>Late (${l}/${total})</b> in ${scopeLabel}:</div>${formatStudentBullets(lateList, true)}`
+      : `<b>0 late</b> out of ${total} students in ${scopeLabel}.`;
   }
 
-  if (/\b(present|here|attended|who is in|who are in)\b/.test(lower)) {
-    if (!total) return `I don't have student records for ${blockDisplay} yet.`;
+  if (/\b(present|on time|attended|here)\b/.test(lower)) {
     return p > 0
-      ? `${blockDisplay} has ${p} present (${presentList.map(s => `${s.name} at ${s.timeIn}`).join(', ')}) out of ${total} students.`
-      : `${blockDisplay} has 0 present students out of ${total} on ${getDetectedDateLabel()}.`;
+      ? `<div><b>Present (${p}/${total})</b> in ${scopeLabel}:</div>${formatStudentBullets(presentList, true)}`
+      : `<b>0 present</b> out of ${total} students in ${scopeLabel}.`;
   }
 
-  if (/\b(rate|percent|percentage|summary|total|how many|count|report|status)\b/.test(lower)) {
-    if (!total) return `I don't have attendance data for ${blockDisplay} yet.`;
-    return `${blockDisplay} summary (${getDetectedDateLabel()}): ${p} present, ${l} late, ${a} absent out of ${total} students (${rate} attendance rate).`;
+  // 9. Full Roster List
+  if (/\b(list|roster|all students|who are the students|show students|everyone)\b/.test(lower)) {
+    return `<div><b>Student Roster (${total})</b> in ${scopeLabel}:</div>${formatStudentBullets(dataset, true)}`;
   }
 
-  if (!total) {
-    return `No student records are available yet for ${blockDisplay}. Once students are added or scanned, I can report their Present, Late, and Absent status, time-in, and block summary.`;
+  // 10. Clean Structured Summary (Default for valid attendance/summary/rate queries)
+  if (/\b(summary|report|rate|percent|percentage|how many|count|status|overview|attendance|total)\b/.test(lower)) {
+    return `
+      <div class="space-y-1.5">
+        <div class="font-extrabold text-slate-900">Attendance Summary (${scopeLabel})</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-bold pt-1">
+          <div class="bg-emerald-100 text-emerald-900 px-2.5 py-1.5 rounded-lg">Present: ${p}</div>
+          <div class="bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg">Late: ${l}</div>
+          <div class="bg-rose-100 text-rose-900 px-2.5 py-1.5 rounded-lg">Absent: ${a}</div>
+          <div class="bg-indigo-100 text-indigo-900 px-2.5 py-1.5 rounded-lg">Rate: ${rate} (${total})</div>
+        </div>
+      </div>`;
   }
 
-  return `${blockDisplay} (${getDetectedDateLabel()}) has ${p} present, ${l} late, and ${a} absent out of ${total} total students (${rate} attendance rate). If you need something outside attendance records, please note that is outside my scope.`;
+  // 11. Graceful Fallback for Unrecognized / Out-of-Scope Prompts
+  return `
+    <div class="space-y-1">
+      <div>I couldn't match that to an attendance command. Try asking about:</div>
+      <div class="text-xs text-slate-600 font-semibold">
+        • "Who is absent in ${escapeHtml(targetBlock || 'ICS-01-502P')}?" &nbsp;• "Summary today" &nbsp;• "Status of [Student Name or ID]" &nbsp;• "Help"
+      </div>
+    </div>`;
 }
 
 async function executeAiPrompt(promptText) {
@@ -2953,15 +3182,22 @@ async function executeAiPrompt(promptText) {
   if (convEl) convEl.classList.remove('hidden');
   document.getElementById('ai-user-bubble').innerText = promptText;
 
-  const localReply = buildNlpReply(promptText);
-  document.getElementById('ai-response-bubble').innerText = localReply;
+  const localReplyHtml = buildNlpReply(promptText);
+  const responseBubble = document.getElementById('ai-response-bubble');
+  responseBubble.innerHTML = localReplyHtml;
 
   try {
     const profEmail = getCurrentProfScopeKey();
     const res = await fetch(`/api/assistant.php?prompt=${encodeURIComponent(promptText)}&room=${encodeURIComponent(activeBlock)}&prof_email=${encodeURIComponent(profEmail)}`);
     const data = await res.json();
-    if (data && data.ok && data.reply && !data.reply.toLowerCase().includes('placeholder') && !data.reply.toLowerCase().includes('uses the response generated in the browser')) {
-      document.getElementById('ai-response-bubble').innerText = data.reply;
+    if (
+      data &&
+      data.ok &&
+      data.reply &&
+      !data.reply.toLowerCase().includes('placeholder') &&
+      !data.reply.toLowerCase().includes('uses the response generated in the browser')
+    ) {
+      responseBubble.innerText = data.reply;
     }
   } catch (err) {}
 }
