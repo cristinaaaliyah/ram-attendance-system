@@ -240,7 +240,7 @@ def auth(payload: AuthRequest):
 def add_student(payload: StudentRequest):
     try:
         student_no = validate_student_digits(payload.student_no)
-        clean_block = (payload.block_code or payload.room_code).strip().upper()
+        clean_block = (payload.block_code or payload.room_code or "ICS-01-502P").strip().upper()
         prof_email = normalize_prof_email(payload.prof_email)
         row_data = {
             "student_no": student_no,
@@ -266,7 +266,7 @@ def update_student(payload: UpdateStudentRequest):
         client = database()
         orig_no = payload.original_student_no.strip()
         new_no = validate_student_digits(payload.student_no)
-        clean_block = (payload.block_code or payload.room_code).strip().upper()
+        clean_block = (payload.block_code or payload.room_code or "ICS-01-502P").strip().upper()
         prof_email = normalize_prof_email(payload.prof_email)
 
         existing = (
