@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 import os
 from pathlib import Path
 import re
@@ -34,7 +34,7 @@ db_client: Optional[Client] = (
     if SUPABASE_SERVICE_ROLE_KEY else None
 )
 
-app = FastAPI(title="School Attendance System API", version="1.0.0")
+app = FastAPI(title="School Attendance System API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -69,6 +69,27 @@ def validate_student_digits(student_no: str) -> str:
     return clean
 
 
+def format_natural_names(names: list[str]) -> str:
+    clean = [n.strip() for n in names if n and n.strip()]
+    if not clean:
+        return ""
+    if len(clean) == 1:
+        return clean[0]
+    if len(clean) == 2:
+        return f"{clean[0]} and {clean[1]}"
+    return f"{', '.join(clean[:-1])}, and {clean[-1]}"
+
+
+def format_time_12h(iso_val: Optional[str]) -> str:
+    if not iso_val:
+        return ""
+    try:
+        dt = datetime.fromisoformat(str(iso_val).replace("Z", "+00:00"))
+        return dt.astimezone().strftime("%I:%M %p").lstrip("0")
+    except Exception:
+        return str(iso_val)
+
+
 class AuthRequest(BaseModel):
     mode: str
     full_name: Optional[str] = None
@@ -81,8 +102,7 @@ class StudentRequest(BaseModel):
     student_no: str
     full_name: str
     course: str = "BSIT"
-    block_code: str = ""
-    room_code: str = ""
+    block_code: str = "ICS-01-502P"
     qr_payload: Optional[str] = None
     prof_email: Optional[str] = None
 
@@ -92,14 +112,13 @@ class UpdateStudentRequest(BaseModel):
     student_no: str
     full_name: str
     course: str = "BSIT"
-    block_code: str = ""
-    room_code: str = ""
+    block_code: str = "ICS-01-502P"
     prof_email: Optional[str] = None
 
 
 class DeleteStudentRequest(BaseModel):
     student_no: str
-    room_code: Optional[str] = None
+    block_code: Optional[str] = None
     recorded_date: Optional[str] = None
     delete_student_profile: bool = False
     prof_email: Optional[str] = None
@@ -107,12 +126,11 @@ class DeleteStudentRequest(BaseModel):
 
 class CheckInRequest(BaseModel):
     student_no: str
-    room_code: str
+    block_code: str = "ICS-01-502P"
     recorded_date: str
     action: str
     full_name: Optional[str] = None
     course: str = "BSIT"
-    block_code: str = "ICS-01-502P"
     prof_email: Optional[str] = None
     auto_create: bool = True
 
@@ -240,14 +258,13 @@ def auth(payload: AuthRequest):
 def add_student(payload: StudentRequest):
     try:
         student_no = validate_student_digits(payload.student_no)
-        clean_block = (payload.block_code or payload.room_code or "ICS-01-502P").strip().upper()
+        clean_block = (payload.block_code or "ICS-01-502P").strip().upper()
         prof_email = normalize_prof_email(payload.prof_email)
         row_data = {
             "student_no": student_no,
             "full_name": payload.full_name.strip(),
             "course": payload.course.strip(),
             "block_code": clean_block,
-            "room_code": clean_block,
             "qr_payload": (payload.qr_payload or student_no).strip(),
         }
         if prof_email:
@@ -266,7 +283,7 @@ def update_student(payload: UpdateStudentRequest):
         client = database()
         orig_no = payload.original_student_no.strip()
         new_no = validate_student_digits(payload.student_no)
-        clean_block = (payload.block_code or payload.room_code or "ICS-01-502P").strip().upper()
+        clean_block = (payload.block_code or "ICS-01-502P").strip().upper()
         prof_email = normalize_prof_email(payload.prof_email)
 
         existing = (
@@ -282,7 +299,6 @@ def update_student(payload: UpdateStudentRequest):
             "full_name": payload.full_name.strip(),
             "course": payload.course.strip(),
             "block_code": clean_block,
-            "room_code": clean_block,
             "qr_payload": new_no
         }
         if prof_email:
@@ -296,7 +312,9 @@ def update_student(payload: UpdateStudentRequest):
                 .execute()
             )
             if orig_no != new_no:
-                client.table("attendance").update({"student_no": new_no}).eq("student_no", orig_no).execute()
+                client.table("attendance").update({"student_no": new_no, "block_code": clean_block}).eq("student_no", orig_no).execute()
+            else:
+                client.table("attendance").update({"block_code": clean_block}).eq("student_no", new_no).execute()
         else:
             result = (
                 client.table("students")
@@ -320,8 +338,8 @@ def delete_student(payload: DeleteStudentRequest):
             raise HTTPException(status_code=400, detail="student_no is required.")
 
         att_query = client.table("attendance").delete().eq("student_no", sno)
-        if payload.room_code and payload.room_code.strip():
-            att_query = att_query.eq("room_code", payload.room_code.strip().upper())
+        if payload.block_code and payload.block_code.strip():
+            att_query = att_query.eq("block_code", payload.block_code.strip().upper())
         if payload.recorded_date and payload.recorded_date.strip():
             att_query = att_query.eq("recorded_date", payload.recorded_date.strip())
         att_query.execute()
@@ -345,7 +363,7 @@ def save_checkin(payload: CheckInRequest):
     try:
         client = database()
         clean_student_no = validate_student_digits(payload.student_no)
-        clean_block = (payload.block_code or payload.room_code or "ICS-01-502P").strip().upper()
+        clean_block = (payload.block_code or "ICS-01-502P").strip().upper()
         prof_email = normalize_prof_email(payload.prof_email)
 
         student_result = (
@@ -365,7 +383,6 @@ def save_checkin(payload: CheckInRequest):
                 "full_name": (payload.full_name or f"Student {clean_student_no}").strip(),
                 "course": (payload.course or "BSIT").strip(),
                 "block_code": clean_block,
-                "room_code": clean_block,
                 "qr_payload": clean_student_no
             }
             if prof_email:
@@ -381,10 +398,7 @@ def save_checkin(payload: CheckInRequest):
             student_id = created_student.data[0]["id"]
         else:
             student_id = student_result.data[0]["id"]
-            update_payload = {
-                "block_code": clean_block,
-                "room_code": clean_block,
-            }
+            update_payload = {"block_code": clean_block}
             if payload.full_name and not payload.full_name.startswith("Student "):
                 update_payload["full_name"] = payload.full_name.strip()
             if payload.course:
@@ -396,7 +410,6 @@ def save_checkin(payload: CheckInRequest):
         att_payload = {
             "student_id": student_id,
             "student_no": clean_student_no,
-            "room_code": clean_block,
             "block_code": clean_block,
             "recorded_date": payload.recorded_date,
             "status": payload.action,
@@ -420,133 +433,307 @@ def save_checkin(payload: CheckInRequest):
 @app.get("/api/assistant.php")
 def assistant(
     prompt: str = Query(default=""),
+    block: str = Query(default=""),
     room: str = Query(default=""),
     prof_email: str = Query(default="")
 ):
     clean_prompt = prompt.strip()
     if not clean_prompt:
-        return {"ok": False, "reply": "Please enter a question about attendance, blocks, sessions, or students."}
+        return {"ok": False, "reply": "Ask me anything about attendance, blocks, or students."}
+
     try:
         client = database()
         clean_prof = normalize_prof_email(prof_email)
+        lower = clean_prompt.lower()
+        now_local = datetime.now().astimezone()
+        today_label = now_local.strftime("%d %b %y")
+        yesterday_label = (now_local - timedelta(days=1)).strftime("%d %b %y")
 
+        # 1. Help / Commands
+        if re.search(r"\b(help|commands|what can you do|how do you work)\b", lower):
+            return {
+                "ok": True,
+                "reply": (
+                    "You can ask me direct questions like: "
+                    "\"Who's present today?\", \"Who's absent in ICS-01-502P?\", "
+                    "\"Is Rouel Dimagiba present?\", \"How many are late?\", "
+                    "\"Who arrived first?\", or \"Attendance summary today\"."
+                )
+            }
+
+        # 2. Late policy / grace period rule
+        if re.search(r"\b(late policy|grace period|15 min|how is late|session rule)\b", lower):
+            return {
+                "ok": True,
+                "reply": "Students who scan within 15 minutes after Start Session are marked Present; scans after 15 minutes are marked Late."
+            }
+
+        # 3. Scope Guard
+        out_of_scope_match = re.search(
+            r"\b(weather|forecast|recipe|cook|movie|song|lyrics|joke|president|news|sports|basketball|nba|math|solve|equation|capital of|history of|physics|chemistry|translate)\b",
+            lower
+        )
+        has_system_term = re.search(
+            r"\b(attendance|present|late|absent|block|student|id|qr|scan|check.?in|session|report|calendar|date|time|today|yesterday|rate|percent|summary|qq|quick query)\b",
+            lower
+        )
+        if out_of_scope_match and not has_system_term:
+            return {
+                "ok": True,
+                "reply": "I can only answer questions about attendance records, blocks, student check-ins, and class sessions."
+            }
+
+        # 4. Date / Time
+        if re.search(r"\b(date today|what day|what date)\b", lower):
+            return {
+                "ok": True,
+                "reply": f"Today is {now_local.strftime('%A, %B %d, %Y')} ({today_label})."
+            }
+        if re.search(r"\b(what time|current time|time now|clock)\b", lower):
+            return {
+                "ok": True,
+                "reply": f"The current time is {now_local.strftime('%I:%M %p').lstrip('0')}."
+            }
+
+        # Load prof-scoped data
         st_query = client.table("students").select("*")
         att_query = client.table("attendance").select("*").order("id", desc=False)
-        if clean_prof:
+        if clean_prof and clean_prof != "guest_prof":
             st_query = st_query.eq("prof_email", clean_prof)
             att_query = att_query.eq("prof_email", clean_prof)
 
         students_rows = st_query.execute().data or []
         att_rows = att_query.execute().data or []
 
-        lower = clean_prompt.lower()
-        out_of_scope_match = re.search(
-            r"\b(weather|forecast|recipe|cook|movie|song|lyrics|joke|president|news|sports|basketball|nba|math|solve|equation|capital of|history of|physics|chemistry|translate)\b",
-            lower
-        )
-        has_system_term = re.search(
-            r"\b(attendance|present|late|absent|block|student|id|qr|scan|check.?in|session|report|calendar|date|time|today|rate|percent|summary)\b",
-            lower
-        )
-        if out_of_scope_match and not has_system_term:
-            return {
-                "ok": True,
-                "reply": (
-                    "That question is outside the scope of this Attendance AI Assistant. "
-                    "I can only answer questions related to attendance records, blocks, student check-ins, "
-                    "session rules (15-minute late window), reports, and current system date/time."
-                )
-            }
-
-        now_local = datetime.now().astimezone()
-        if re.search(r"\b(date today|what day|what date)\b", lower):
-            return {
-                "ok": True,
-                "reply": f"Today is {now_local.strftime('%A, %B %d, %Y')} ({now_local.strftime('%d %b %y')})."
-            }
-        if re.search(r"\b(what time|current time|clock)\b", lower):
-            return {
-                "ok": True,
-                "reply": f"Current local time is {now_local.strftime('%I:%M %p')} on {now_local.strftime('%d %b %y')}."
-            }
-
         if not students_rows and not att_rows:
             return {
                 "ok": True,
-                "reply": "No student or attendance records are found yet under your account, so I cannot provide counts or student status yet."
+                "reply": "No student or attendance records are saved under your account yet."
             }
 
-        name_by_sno = {
-            str(s.get("student_no", "")).strip(): s.get("full_name") or str(s.get("student_no", "")).strip()
-            for s in students_rows if s.get("student_no")
-        }
+        # 5. Date Scope (Today vs Yesterday vs Explicit Date)
+        is_yesterday = bool(re.search(r"\byesterday\b", lower))
+        date_match = re.search(r"\b(\d{2}\s+[a-z]{3}\s+\d{2})\b", clean_prompt, re.IGNORECASE)
+        if is_yesterday:
+            target_date_label = yesterday_label
+            when_phrase = "yesterday"
+        elif date_match:
+            target_date_label = date_match.group(1).title()
+            when_phrase = f"on {target_date_label}"
+        else:
+            target_date_label = today_label
+            when_phrase = "today"
 
+        # 6. Block Scope
+        ask_all_blocks = bool(re.search(r"\b(all blocks|every block|overall|across blocks)\b", lower))
         block_match = re.search(r"\b([a-z]{2,6}-\d{2}-[a-z0-9]{2,6})\b", clean_prompt, re.IGNORECASE)
-        target_block = block_match.group(1).upper() if block_match else room.strip().upper()
+        fallback_block = (block or room or "").strip().upper()
+        target_block = "" if ask_all_blocks else (block_match.group(1).upper() if block_match else fallback_block)
+        in_block_phrase = f" in Block {target_block}" if target_block else ""
 
-        filtered_att = [
-            r for r in att_rows
-            if not target_block
-            or str(r.get("block_code") or r.get("room_code") or "").strip().upper() == target_block
-        ]
+        # List blocks query
+        if re.search(r"\b(what blocks|which blocks|list blocks|list of blocks|recorded blocks)\b", lower) and not re.search(r"\b(present|late|absent|summary|rate)\b", lower):
+            blocks_set = sorted({
+                str(r.get("block_code") or "").strip().upper()
+                for r in (students_rows + att_rows)
+                if str(r.get("block_code") or "").strip()
+            })
+            if not blocks_set:
+                return {"ok": True, "reply": "No blocks are recorded yet."}
+            return {"ok": True, "reply": f"Your recorded blocks are {format_natural_names(blocks_set)}."}
 
-        latest_per_student = {}
-        for r in filtered_att:
-            sno = str(r.get("student_no", "")).strip()
-            if sno:
-                latest_per_student[sno] = r
-
+        # Build roster map
+        students_by_sno = {}
         for s in students_rows:
             sno = str(s.get("student_no", "")).strip()
-            s_blk = str(s.get("block_code") or s.get("room_code") or "").strip().upper()
-            if sno and (not target_block or s_blk == target_block) and sno not in latest_per_student:
-                latest_per_student[sno] = {"student_no": sno, "status": "Absent", "block_code": s_blk}
+            if sno:
+                students_by_sno[sno] = {
+                    "student_no": sno,
+                    "full_name": (s.get("full_name") or sno).strip(),
+                    "course": (s.get("course") or "BSIT").strip(),
+                    "block_code": str(s.get("block_code") or "").strip().upper()
+                }
 
-        present_names = [
-            name_by_sno.get(sno, sno)
-            for sno, rec in latest_per_student.items()
-            if rec.get("status") == "Present"
+        # Filter attendance by date and block
+        date_att = [
+            r for r in att_rows
+            if str(r.get("recorded_date", "")).strip().lower() == target_date_label.lower()
         ]
-        late_names = [
-            name_by_sno.get(sno, sno)
-            for sno, rec in latest_per_student.items()
-            if rec.get("status") == "Late"
-        ]
-        absent_names = [
-            name_by_sno.get(sno, sno)
-            for sno, rec in latest_per_student.items()
-            if rec.get("status") == "Absent"
+        if not date_att and when_phrase == "today":
+            # Fallback to latest recorded rows per student if today's date string differs
+            date_att = att_rows
+
+        latest_by_sno = {}
+        for r in date_att:
+            sno = str(r.get("student_no", "")).strip()
+            r_blk = str(r.get("block_code") or "").strip().upper()
+            if not sno:
+                continue
+            if target_block and r_blk != target_block:
+                continue
+            st_meta = students_by_sno.get(sno, {})
+            latest_by_sno[sno] = {
+                "student_no": sno,
+                "full_name": st_meta.get("full_name") or sno,
+                "course": st_meta.get("course") or "BSIT",
+                "block_code": r_blk or st_meta.get("block_code") or "",
+                "status": r.get("status") or "Absent",
+                "time_in": format_time_12h(r.get("time_in"))
+            }
+
+        if when_phrase == "today":
+            for sno, st_meta in students_by_sno.items():
+                if target_block and st_meta["block_code"] != target_block:
+                    continue
+                if sno not in latest_by_sno:
+                    latest_by_sno[sno] = {
+                        "student_no": sno,
+                        "full_name": st_meta["full_name"],
+                        "course": st_meta["course"],
+                        "block_code": st_meta["block_code"],
+                        "status": "Absent",
+                        "time_in": ""
+                    }
+
+        records = list(latest_by_sno.values())
+
+        # 7. Specific Student Query (searches full student pool if not in active block)
+        all_pool = dict(latest_by_sno)
+        for sno, st_meta in students_by_sno.items():
+            if sno not in all_pool:
+                all_pool[sno] = {
+                    "student_no": sno,
+                    "full_name": st_meta["full_name"],
+                    "course": st_meta["course"],
+                    "block_code": st_meta["block_code"],
+                    "status": "Absent",
+                    "time_in": ""
+                }
+
+        stop_words = {
+            "who", "whos", "whose", "what", "when", "where", "how", "is", "are", "was", "were",
+            "the", "and", "for", "with", "from", "status", "student", "students", "block",
+            "present", "late", "absent", "today", "yesterday", "report", "summary", "attendance",
+            "time", "rate", "check", "find", "tell", "show", "list", "all", "did", "arrive"
+        }
+        q_tokens = [
+            tok for tok in re.split(r"[^a-z0-9-]+", lower)
+            if len(tok) >= 3 and tok not in stop_words
         ]
 
-        scope_label = f"Block {target_block}" if target_block else "your recorded blocks"
-        if "absent" in lower:
+        matched_students = []
+        for rec in all_pool.values():
+            sno_low = rec["student_no"].lower()
+            name_low = rec["full_name"].lower()
+            if sno_low in lower or (len(name_low) >= 3 and name_low in lower):
+                matched_students.append(rec)
+            elif q_tokens:
+                name_parts = [p for p in re.split(r"[^a-z0-9-]+", name_low) if len(p) >= 3]
+                if any(qt in name_parts for qt in q_tokens):
+                    matched_students.append(rec)
+
+        if matched_students and not re.search(r"\b(all students|everyone|roster)\b", lower):
+            if len(matched_students) == 1:
+                m = matched_students[0]
+                st_word = m["status"].lower()
+                time_clause = f" at {m['time_in']}" if m["time_in"] and m["status"] in {"Present", "Late"} else ""
+                blk_clause = f" in Block {m['block_code']}" if m["block_code"] else ""
+                return {
+                    "ok": True,
+                    "reply": f"{m['full_name']} is {st_word} {when_phrase}{time_clause}{blk_clause}."
+                }
+            parts = [
+                f"{m['full_name']} is {m['status'].lower()}"
+                for m in matched_students
+            ]
+            return {"ok": True, "reply": f"{format_natural_names(parts)} {when_phrase}."}
+
+        if not records:
+            return {
+                "ok": True,
+                "reply": f"No attendance records were found{in_block_phrase} {when_phrase}."
+            }
+
+        # 8. Earliest / Latest arrival
+        if re.search(r"\b(earliest|first to arrive|first student|arrived first)\b", lower):
+            timed = [r for r in records if r["time_in"]]
+            if not timed:
+                return {"ok": True, "reply": f"No one has checked in with a recorded time{in_block_phrase} {when_phrase}."}
+            first = timed[0]
+            return {
+                "ok": True,
+                "reply": f"{first['full_name']} arrived first{in_block_phrase} {when_phrase} at {first['time_in']} ({first['status']})."
+            }
+
+        if re.search(r"\b(latest|last to arrive|last student|arrived last)\b", lower):
+            timed = [r for r in records if r["time_in"]]
+            if not timed:
+                return {"ok": True, "reply": f"No one has checked in with a recorded time{in_block_phrase} {when_phrase}."}
+            last = timed[-1]
+            return {
+                "ok": True,
+                "reply": f"{last['full_name']} was the latest to check in{in_block_phrase} {when_phrase} at {last['time_in']} ({last['status']})."
+            }
+
+        present_names = [r["full_name"] for r in records if r["status"] == "Present"]
+        late_names = [r["full_name"] for r in records if r["status"] == "Late"]
+        absent_names = [r["full_name"] for r in records if r["status"] == "Absent"]
+        total = len(records)
+
+        # 9. Direct Status Answers ("Rouel Dimagiba is present today.")
+        if re.search(r"\babsent\b", lower):
             if not absent_names:
-                return {"ok": True, "reply": f"No absent students recorded in {scope_label}."}
-            return {"ok": True, "reply": f"Absent in {scope_label} ({len(absent_names)}): {', '.join(absent_names)}."}
-        if "late" in lower:
-            if not late_names:
-                return {"ok": True, "reply": f"No late students recorded in {scope_label}."}
-            return {"ok": True, "reply": f"Late in {scope_label} ({len(late_names)}): {', '.join(late_names)}."}
-        if "present" in lower or "who" in lower:
-            if not present_names:
-                return {"ok": True, "reply": f"No present students recorded in {scope_label}."}
-            return {"ok": True, "reply": f"Present in {scope_label} ({len(present_names)}): {', '.join(present_names)}."}
+                return {"ok": True, "reply": f"No one is absent{in_block_phrase} {when_phrase}."}
+            verb = "is" if len(absent_names) == 1 else "are"
+            return {
+                "ok": True,
+                "reply": f"{format_natural_names(absent_names)} {verb} absent{in_block_phrase} {when_phrase}."
+            }
 
-        total = len(latest_per_student)
+        if re.search(r"\blate\b", lower):
+            if not late_names:
+                return {"ok": True, "reply": f"No one is late{in_block_phrase} {when_phrase}."}
+            verb = "is" if len(late_names) == 1 else "are"
+            return {
+                "ok": True,
+                "reply": f"{format_natural_names(late_names)} {verb} late{in_block_phrase} {when_phrase}."
+            }
+
+        if re.search(r"\b(present|on time|here|attended)\b", lower):
+            if not present_names:
+                return {"ok": True, "reply": f"No one is present{in_block_phrase} {when_phrase}."}
+            verb = "is" if len(present_names) == 1 else "are"
+            return {
+                "ok": True,
+                "reply": f"{format_natural_names(present_names)} {verb} present{in_block_phrase} {when_phrase}."
+            }
+
+        # 10. Full Roster
+        if re.search(r"\b(list|roster|all students|everyone)\b", lower):
+            all_names = [r["full_name"] for r in records]
+            return {
+                "ok": True,
+                "reply": f"There are {total} student(s){in_block_phrase}: {format_natural_names(all_names)}."
+            }
+
+        # 11. Summary / Rate / Counts
         rate = round(((len(present_names) + len(late_names)) / total) * 100) if total > 0 else 0
+        p_text = format_natural_names(present_names) if present_names else "none"
+        l_text = format_natural_names(late_names) if late_names else "none"
+        a_text = format_natural_names(absent_names) if absent_names else "none"
         return {
             "ok": True,
             "reply": (
-                f"{scope_label} summary ({rate}% attendance rate) — Present ({len(present_names)}): "
-                f"{', '.join(present_names) if present_names else 'None'}; "
-                f"Late ({len(late_names)}): {', '.join(late_names) if late_names else 'None'}; "
-                f"Absent ({len(absent_names)}): {', '.join(absent_names) if absent_names else 'None'}."
+                f"Attendance{in_block_phrase} {when_phrase} is at {rate}% ({total} total) — "
+                f"Present ({len(present_names)}): {p_text}; "
+                f"Late ({len(late_names)}): {l_text}; "
+                f"Absent ({len(absent_names)}): {a_text}."
             )
         }
     except Exception:
         return {
             "ok": True,
-            "reply": "Unable to query database records right now. Please check your connection or ask within attendance system scope."
+            "reply": "Unable to read database records right now. Please check your connection and try again."
         }
 
 
@@ -609,7 +796,6 @@ def save_student_portal_profile(payload: StudentPortalProfileRequest):
             "full_name": payload.full_name.strip(),
             "course": (payload.course or "BSIT").strip(),
             "block_code": clean_block,
-            "room_code": clean_block,
             "qr_payload": student_no,
         }
         result = database().table("students").upsert(row_data, on_conflict="student_no").execute()
