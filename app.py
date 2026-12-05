@@ -3,6 +3,13 @@ import os
 from pathlib import Path
 import re
 from typing import Optional
+from zoneinfo import ZoneInfo
+
+MANILA_TZ = ZoneInfo("Asia/Manila")
+
+
+def manila_now() -> datetime:
+    return datetime.now(MANILA_TZ)
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
@@ -85,7 +92,9 @@ def format_time_12h(iso_val: Optional[str]) -> str:
         return ""
     try:
         dt = datetime.fromisoformat(str(iso_val).replace("Z", "+00:00"))
-        return dt.astimezone().strftime("%I:%M %p").lstrip("0")
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=MANILA_TZ)
+        return dt.astimezone(MANILA_TZ).strftime("%I:%M %p").lstrip("0")
     except Exception:
         return str(iso_val)
 
@@ -413,7 +422,7 @@ def save_checkin(payload: CheckInRequest):
             "block_code": clean_block,
             "recorded_date": payload.recorded_date,
             "status": payload.action,
-            "time_in": datetime.now().astimezone().isoformat() if payload.action in {"Present", "Late"} else None
+            "time_in": manila_now().isoformat() if payload.action in {"Present", "Late"} else None
         }
         if prof_email:
             att_payload["prof_email"] = prof_email
@@ -445,7 +454,7 @@ def assistant(
         client = database()
         clean_prof = normalize_prof_email(prof_email)
         lower = clean_prompt.lower()
-        now_local = datetime.now().astimezone()
+        now_local = manila_now()
         today_label = now_local.strftime("%d %b %y")
         yesterday_label = (now_local - timedelta(days=1)).strftime("%d %b %y")
 
@@ -636,7 +645,7 @@ def assistant(
             if len(matched_students) == 1:
                 m = matched_students[0]
                 st_word = m["status"].lower()
-                time_clause = f" at {m['time_in']}" if m["time_in"] and m["status"] in {"Present", "Late"} else ""
+                time_clause = f" at {m['time_in']}" if m["time_in"] else ""
                 blk_clause = f" in Block {m['block_code']}" if m["block_code"] else ""
                 return {
                     "ok": True,

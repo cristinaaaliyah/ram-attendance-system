@@ -492,6 +492,13 @@ End Session
 <p id="checkin-session-timer-note" class="text-xs font-bold text-slate-700 text-center">
 Scan within 15 mins of Start Session = Present • After 15 mins = Late
 </p>
+<div id="qr-scan-feedback-banner" class="hidden w-full rounded-2xl px-4 py-2.5 text-xs font-extrabold border"></div>
+<form onsubmit="handleManualStudentCheckIn(event)" class="w-full flex items-center gap-2 pt-1">
+<input type="text" id="manual-checkin-student-id" maxlength="11" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="Manual Student ID (e.g. 2024-113678)" class="flex-1 min-w-0 bg-white border border-slate-300 rounded-full px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#1d28c2]">
+<button type="submit" class="px-4 py-2 rounded-full bg-[#1d28c2] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shrink-0 shadow">
+Check In
+</button>
+</form>
 </div>
 
 <div class="bg-[#e6e5e5] rounded-[24px] sm:rounded-[32px] p-4 sm:p-8 text-slate-900 flex flex-col items-center justify-center text-center space-y-3 sm:space-y-5 shadow-2xl">
@@ -569,9 +576,15 @@ Scan within 15 mins of Start Session = Present • After 15 mins = Late
 <i class="fa-solid fa-arrow-left"></i>
 <span>All Blocks</span>
 </button>
+<div class="flex items-center gap-2">
+<button type="button" onclick="exportAttendanceReportCsv()" class="px-4 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm shadow flex items-center gap-2 transition">
+<i class="fa-solid fa-file-csv"></i>
+<span>Export CSV</span>
+</button>
 <span id="report-active-block-badge" class="px-4 py-1.5 rounded-full bg-black/75 text-white font-extrabold text-xs sm:text-sm border border-slate-700">
 Block: --
 </span>
+</div>
 </div>
 
 <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 mb-4 sm:mb-8">
@@ -648,16 +661,19 @@ Quick Query
 Hi! I'm QQ (Quick Query). Ask me who's present, late, or absent today, or check any student's status.
 </div>
 <div class="flex flex-wrap gap-2 pt-1">
-<button type="button" onclick="executeAiPrompt"(&quot;Who's present today?&quot;)" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
+<button type="button" onclick='executeAiPrompt("Who\x27s present today?")' class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
 Who's present today?
 </button>
-<button type="button" onclick="executeAiPrompt"(&quot;Who's absent today?&quot;)" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
-Who's absent today?
-</button>
-<button type="button" onclick="executeAiPrompt"(&quot;Who's late today?&quot;)" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
+<button type="button" onclick='executeAiPrompt("Who\x27s late today?")' class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
 Who's late today?
 </button>
-<button type="button" onclick="executeAiPrompt"(&quot;Attendance summary today&quot;)" class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
+<button type="button" onclick='executeAiPrompt("Who\x27s absent today?")' class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
+Who's absent today?
+</button>
+<button type="button" onclick='executeAiPrompt("Who arrived first?")' class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
+Who arrived first?
+</button>
+<button type="button" onclick='executeAiPrompt("Attendance summary today")' class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
 Summary today
 </button>
 </div>
@@ -876,36 +892,52 @@ function getProfSessionMetaStorageKey() {
   return SESSION_STATE_KEY_PREFIX + getCurrentProfScopeKey();
 }
 
+const MANILA_TIMEZONE = 'Asia/Manila';
+
+function getManilaDateParts(dateObj = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: MANILA_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(dateObj);
+  const map = {};
+  parts.forEach(p => { map[p.type] = p.value; });
+  return {
+    year: Number(map.year),
+    month: Number(map.month),
+    day: Number(map.day),
+    iso: `${map.year}-${map.month}-${map.day}`
+  };
+}
+
 function getDetectedDateLabel(dateObj = new Date()) {
-  const day = String(dateObj.getDate()).padStart(2, '0');
+  const { year, month, day } = getManilaDateParts(dateObj);
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const month = months[dateObj.getMonth()];
-  const year = String(dateObj.getFullYear()).slice(-2);
-  return `${day} ${month} ${year}`;
+  return `${String(day).padStart(2, '0')} ${months[month - 1]} ${String(year).slice(-2)}`;
 }
 
 function getIsoDateKey(dateObj = new Date()) {
-  const y = dateObj.getFullYear();
-  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-  const d = String(dateObj.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return getManilaDateParts(dateObj).iso;
 }
 
 function getDetectedFullDateText(dateObj = new Date()) {
-  return dateObj.toLocaleDateString('en-US', {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: MANILA_TIMEZONE,
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric'
-  });
+  }).format(dateObj);
 }
 
 function formatCurrentLocalTime(dateObj = new Date()) {
-  return dateObj.toLocaleTimeString('en-US', {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: MANILA_TIMEZONE,
     hour: '2-digit',
     minute: '2-digit',
     hour12: true
-  });
+  }).format(dateObj);
 }
 
 function loadLocalStudents() {
@@ -1889,7 +1921,7 @@ function renderBlockListSelector() {
     const cls = isSelected
       ? 'block-option bg-[#cfd7e6] text-slate-900 font-bold py-2 sm:py-2.5 px-4 sm:px-5 rounded-full cursor-pointer transition text-xs sm:text-base text-center sm:text-left'
       : 'block-option hover:bg-slate-100 text-slate-900 font-bold py-2 sm:py-2.5 px-4 sm:px-5 rounded-full cursor-pointer transition text-xs sm:text-base text-center sm:text-left';
-    return `<div onclick="selectActiveBlock('${blk.replace(/'/g, "\\'")}')" class="${cls}">${blk}</div>`;
+    return `<div onclick="selectActiveBlock('${blk.replace(/'/g, "\\'")}' )" class="${cls}">${blk}</div>`;
   }).join('');
 }
 
@@ -1926,7 +1958,7 @@ function renderDashboardTable(dataList) {
         <div class="col-span-2 text-slate-800">${s.course}</div>
         <div class="col-span-1 text-slate-800">${s.timeIn}</div>
         <div class="col-span-3 text-right flex items-center justify-end gap-1.5 sm:gap-2">
-          <button type="button" onclick="cycleRowStatus('${s.id.replace(/'/g, "\\'")}', '${normalizeBlockName(s.block).replace(/'/g, "\\'")}')" class="${getStatusBadgeClass(s.status)} px-3 sm:px-5 py-1 rounded-full text-[11px] sm:text-xs font-bold inline-block shadow-sm cursor-pointer">
+          <button type="button" onclick="cycleRowStatus('${s.id.replace(/'/g, "\\'")}', '${normalizeBlockName(s.block).replace(/'/g, "\\'")}' )" class="${getStatusBadgeClass(s.status)} px-3 sm:px-5 py-1 rounded-full text-[11px] sm:text-xs font-bold inline-block shadow-sm cursor-pointer">
             ${s.status}
           </button>
           <button type="button" onclick="openStudentQrModal(${globalIndex})" title="Show Student QR Code" class="w-7 h-7 rounded-full bg-indigo-100 hover:bg-indigo-200 text-[#1d28c2] flex items-center justify-center text-xs transition shrink-0">
@@ -1992,7 +2024,6 @@ function downloadStudentQr() {
   document.body.removeChild(link);
 }
 
-// ALWAYS SHOW ALL BLOCKS HELD BY THE PROF ON ATTENDANCE REPORT
 function getAllProfBlocksForReport() {
   const seen = new Set();
   const blocks = [];
@@ -2082,7 +2113,7 @@ function renderReportBlockPicker() {
     const lateCount = blkStudents.filter(s => s.status === 'Late').length;
     const absentCount = blkStudents.filter(s => s.status === 'Absent').length;
     return `
-      <button type="button" onclick="openReportForBlock('${blk.replace(/'/g, "\\'")}')" class="bg-[#e6e9ef] hover:bg-[#cfd7e6] rounded-[22px] p-5 text-left transition shadow-sm border border-slate-300 flex flex-col justify-between space-y-3">
+      <button type="button" onclick="openReportForBlock('${blk.replace(/'/g, "\\'")}' )" class="bg-[#e6e9ef] hover:bg-[#cfd7e6] rounded-[22px] p-5 text-left transition shadow-sm border border-slate-300 flex flex-col justify-between space-y-3">
         <div class="flex items-center justify-between gap-2">
           <span class="text-base sm:text-xl font-black text-slate-900">${blk}</span>
           <span class="w-8 h-8 rounded-full bg-[#1d28c2] text-white flex items-center justify-center text-xs shrink-0">
@@ -2611,11 +2642,40 @@ function parseQrStudentInfo(decodedText) {
   };
 }
 
+function setScanFeedbackBanner(type, message) {
+  const banner = document.getElementById('qr-scan-feedback-banner');
+  if (!banner) return;
+  if (!message) {
+    banner.className = 'hidden w-full rounded-2xl px-4 py-2.5 text-xs font-extrabold border';
+    banner.innerText = '';
+    return;
+  }
+  const tones = {
+    warn: 'bg-amber-100 text-amber-950 border-amber-400',
+    info: 'bg-sky-100 text-sky-950 border-sky-400',
+    success: 'bg-emerald-100 text-emerald-950 border-emerald-400',
+    error: 'bg-rose-100 text-rose-950 border-rose-400'
+  };
+  banner.className = `w-full rounded-2xl px-4 py-2.5 text-xs font-extrabold border ${tones[type] || tones.info}`;
+  banner.innerText = message;
+}
+
+async function handleManualStudentCheckIn(e) {
+  e.preventDefault();
+  const inputEl = document.getElementById('manual-checkin-student-id');
+  if (!inputEl) return;
+  const studentNo = enforceStudentIdDigitLimit(inputEl).trim();
+  if (!studentNo) return;
+  await processScannedQrCode(studentNo);
+  inputEl.value = '';
+}
+
 async function processScannedQrCode(decodedText) {
   const rawText = (decodedText || '').trim();
   if (!rawText) return;
 
   if (/^https?:\/\//i.test(rawText) && !/\d{4}-\d+/.test(rawText)) {
+    setScanFeedbackBanner('error', 'Invalid QR payload detected.');
     syncScannedStudentCard(true);
     return;
   }
@@ -2631,29 +2691,57 @@ async function processScannedQrCode(decodedText) {
   lastScannedCode = normalizedCode;
   lastScannedAt = now;
 
-  const studentBlock = normalizeBlockName(info.block_code);
-  const existingSession = getBlockSession(studentBlock);
+  const activeBlk = normalizeBlockName(activeBlock || info.block_code);
+  const existingSession = getBlockSession(activeBlk);
   if (existingSession && existingSession.ended) {
-    alert(`Class session for Block ${studentBlock} has already ended. Click Start Session to start a new session.`);
+    setScanFeedbackBanner('warn', `Session for Block ${activeBlk} has already ended. Click Start Session to begin a new session.`);
     return;
   }
 
-  const autoStatus = getAutoCheckInStatusForBlock(studentBlock);
-  const nowObj = new Date();
-
-  let targetStudent = studentsData.find(
+  const existingStudent = studentsData.find(
     s => String(s.id || '').trim().toLowerCase() === normalizedCode
   );
+  const studentBlock = normalizeBlockName((existingStudent && existingStudent.block) || info.block_code);
 
+  if (activeBlock && studentBlock && studentBlock !== 'UNASSIGNED' && studentBlock !== activeBlk) {
+    setScanFeedbackBanner(
+      'warn',
+      `Student ${existingStudent ? existingStudent.name : info.student_no} belongs to Block ${studentBlock}, not the active Block ${activeBlk} session.`
+    );
+    return;
+  }
+
+  const todayKey = getIsoDateKey();
+  if (
+    existingStudent &&
+    existingStudent.checkedInToday === true &&
+    existingStudent.dateKey === todayKey &&
+    (existingStudent.status === 'Present' || existingStudent.status === 'Late')
+  ) {
+    setScanFeedbackBanner(
+      'info',
+      `Already checked in at ${existingStudent.timeIn || '--:--'} (${existingStudent.status}).`
+    );
+    const blockList = getStudentsForBlock(activeBlk);
+    const idx = blockList.findIndex(s => String(s.id || '').trim().toLowerCase() === normalizedCode);
+    if (idx >= 0) scannedIndex = idx;
+    syncScannedStudentCard(false);
+    return;
+  }
+
+  const autoStatus = getAutoCheckInStatusForBlock(activeBlk);
+  const nowObj = new Date();
+
+  let targetStudent = existingStudent;
   if (!targetStudent) {
     targetStudent = {
       name: info.full_name,
       id: info.student_no,
       course: info.course,
-      block: studentBlock,
+      block: activeBlk,
       timeIn: '--:--',
       dateRecorded: getDetectedDateLabel(nowObj),
-      dateKey: getIsoDateKey(nowObj),
+      dateKey: todayKey,
       status: 'Absent',
       presentDays: 0,
       absentCount: 0,
@@ -2662,15 +2750,19 @@ async function processScannedQrCode(decodedText) {
     };
     studentsData.push(targetStudent);
   } else {
-    targetStudent.block = studentBlock;
+    targetStudent.block = activeBlk;
     if (info.full_name && !info.full_name.startsWith('Student ')) {
       targetStudent.name = info.full_name;
     }
     if (info.course) targetStudent.course = info.course;
   }
 
-  activeBlock = studentBlock;
+  activeBlock = activeBlk;
   applyStatusToStudent(targetStudent, autoStatus, true);
+  setScanFeedbackBanner(
+    'success',
+    `Checked in ${targetStudent.name} (${targetStudent.id}) as ${autoStatus} at ${targetStudent.timeIn}.`
+  );
 
   const blockList = getStudentsForBlock(activeBlock);
   const foundIdx = blockList.findIndex(
@@ -2683,6 +2775,41 @@ async function processScannedQrCode(decodedText) {
   renderAllViews();
   syncScannedStudentCard(false);
   await persistCheckInToBackend(targetStudent, autoStatus);
+}
+
+function exportAttendanceReportCsv() {
+  const rows = getFilteredReportRecords();
+  if (!rows.length) {
+    alert('No attendance records to export for the current filter.');
+    return;
+  }
+  const headers = ['Student Name', 'Student ID', 'Course', 'Block', 'Date', 'Time-In', 'Status', 'Present Days', 'Rate'];
+  const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  const lines = [
+    headers.map(escapeCsv).join(','),
+    ...rows.map(r => [
+      r.name,
+      r.id,
+      r.course || 'BSIT',
+      normalizeBlockName(r.block),
+      r.dateRecorded || getDetectedDateLabel(),
+      r.timeIn || '--:--',
+      r.status,
+      r.presentDays ?? 0,
+      r.pct || '0%'
+    ].map(escapeCsv).join(','))
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const blkPart = selectedReportBlock || activeBlock || 'ALL_BLOCKS';
+  const datePart = selectedReportDateKey || getIsoDateKey();
+  link.href = url;
+  link.download = `Attendance_${blkPart}_${datePart}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 async function handleEndSession() {
@@ -2931,8 +3058,8 @@ function extractTargetDateFromQuery(q) {
   }
 
   const monthNames = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
-  const dmy = q.match(new RegExp(`\\b(\\d{1,2})\\s+(${monthNames})(?:\\s+(\\d{2,4}))?\\b`, 'i'));
-  const mdy = q.match(new RegExp(`\\b(${monthNames})\\s+(\\d{1,2})(?:,?\\s+(\\d{2,4}))?\\b`, 'i'));
+  const dmy = q.match(new RegExp(`\b(\d{1,2})\s+(${monthNames})(?:\s+(\d{2,4}))?\b`, 'i'));
+  const mdy = q.match(new RegExp(`\b(${monthNames})\s+(\d{1,2})(?:,?\s+(\d{2,4}))?\b`, 'i'));
 
   const monthMap = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
   let day = null, monIdx = null, yr = now.getFullYear();
@@ -3072,7 +3199,7 @@ function buildQuickQueryReply(promptText) {
     if (matchedStudents.length === 1) {
       const s = matchedStudents[0];
       const stWord = String(s.status || 'Absent').toLowerCase();
-      const timeClause = (s.timeIn && s.timeIn !== '--:--' && (s.status === 'Present' || s.status === 'Late'))
+      const timeClause = (s.timeIn && s.timeIn !== '--:--')
         ? ` at ${s.timeIn}`
         : '';
       const blkClause = s.block ? ` in Block ${normalizeBlockName(s.block)}` : '';
@@ -3098,7 +3225,7 @@ function buildQuickQueryReply(promptText) {
     return `No attendance records were found${inBlockPhrase} ${whenPhrase}.`;
   }
 
-  // 9. Time Analytics (Earliest / Latest / Most Absences)
+  // 9. Time Analytics
   if (/\b(earliest|first to arrive|first student|first check|arrived first)\b/.test(lower)) {
     const timed = dataset
       .map(s => ({ s, mins: parseTimeToMinutes(s.timeIn) }))
