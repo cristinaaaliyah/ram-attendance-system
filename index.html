@@ -273,7 +273,7 @@ Sign Out
 </div>
 <div>
 <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Student ID</label>
-<input type="text" id="portal-student-id" required maxlength="11" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="2024-113678" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+<input type="text" id="portal-student-id" required maxlength="12" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="2024-200401" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
 </div>
 <div>
 <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Course</label>
@@ -332,23 +332,24 @@ OK
 
 <!-- SCREEN 3: PROFESSOR / SCHOOL DASHBOARD -->
 <div id="screen-dashboard" class="screen-view hidden w-full min-h-screen custom-gradient-bg text-white flex flex-col p-3.5 sm:p-8 lg:p-10">
-<header class="flex flex-wrap justify-between items-center gap-3 sm:gap-4 mb-4 sm:mb-8 relative">
+<header class="flex flex-wrap justify-between items-center gap-2.5 sm:gap-4 mb-4 sm:mb-8 relative z-20">
 <div class="flex items-center space-x-2.5 sm:space-x-4 min-w-0">
 <button onclick="switchScreen('login')" aria-label="Back to Login" class="text-white hover:text-indigo-200 transition text-lg sm:text-2xl p-1 shrink-0">
 <i class="fa-solid fa-arrow-left"></i>
 </button>
-<h1 class="text-lg sm:text-3xl font-extrabold tracking-tight truncate">School Attendance</h1>
+<h1 class="text-base sm:text-3xl font-extrabold tracking-tight truncate">School Attendance</h1>
 </div>
-<div class="flex items-center gap-2 sm:gap-4 ml-auto flex-1 sm:flex-initial justify-end min-w-0">
+<div class="flex items-center gap-2 sm:gap-4 w-full sm:w-auto sm:ml-auto justify-between sm:justify-end min-w-0 relative z-20">
 <!-- SEARCH BAR ON LEFT SIDE OF NOTIF BELL -->
-<div class="bg-black/95 rounded-full px-3.5 sm:px-5 py-1.5 sm:py-2 flex items-center space-x-2 border border-slate-800 w-36 sm:w-56 lg:w-64 min-w-0">
+<div class="bg-black/95 rounded-full px-3.5 sm:px-5 py-2 flex items-center space-x-2 border border-slate-700 flex-1 sm:flex-initial sm:w-56 lg:w-64 min-w-0 relative z-30">
 <input type="text" id="dashboard-search-input" oninput="filterTable(this.value)" onkeyup="filterTable(this.value)" placeholder="Search student..." class="bg-transparent text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none w-full min-w-0">
 <i class="fa-solid fa-magnifying-glass text-white text-xs sm:text-sm shrink-0"></i>
 </div>
+<div class="flex items-center gap-2 sm:gap-4 shrink-0">
 <div class="relative shrink-0">
-<button onclick="toggleNotificationsPanel(event)" aria-label="Notifications" class="relative text-white hover:text-indigo-200 transition p-1">
+<button onclick="toggleNotificationsPanel(event)" aria-label="Notifications" class="relative text-white hover:text-indigo-200 transition p-1.5">
 <i class="fa-solid fa-bell text-lg sm:text-2xl"></i>
-<span id="notif-badge-count" class="hidden absolute -top-1.5 -right-2 bg-[#ff2b2b] text-white text-[10px] font-extrabold rounded-full px-1.5 py-0.5 leading-none">0</span>
+<span id="notif-badge-count" class="hidden absolute -top-1 -right-1.5 bg-[#ff2b2b] text-white text-[10px] font-extrabold rounded-full px-1.5 py-0.5 leading-none">0</span>
 </button>
 <div id="notifications-popover" class="hidden fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-16 sm:top-auto sm:mt-3 w-auto sm:w-80 max-w-[94vw] bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 p-4 z-40 space-y-3">
 <div class="flex items-center justify-between border-b border-slate-200 pb-2">
@@ -362,6 +363,7 @@ OK
 <span id="dashboard-prof-name" class="text-xs sm:text-base font-bold max-w-[84px] sm:max-w-none truncate">User</span>
 <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black flex items-center justify-center border border-slate-700">
 <i class="fa-solid fa-user text-white text-sm sm:text-lg"></i>
+</div>
 </div>
 </div>
 </div>
@@ -494,7 +496,7 @@ Scan within 15 mins of Start Session = Present • After 15 mins = Late
 </p>
 <div id="qr-scan-feedback-banner" class="hidden w-full rounded-2xl px-4 py-2.5 text-xs font-extrabold border"></div>
 <form onsubmit="handleManualStudentCheckIn(event)" class="w-full flex items-center gap-2 pt-1">
-<input type="text" id="manual-checkin-student-id" maxlength="11" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="Manual Student ID (e.g. 2024-113678)" class="flex-1 min-w-0 bg-white border border-slate-300 rounded-full px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#1d28c2]">
+<input type="text" id="manual-checkin-student-id" maxlength="12" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="Manual Student ID (e.g. 2024-200401)" class="flex-1 min-w-0 bg-white border border-slate-300 rounded-full px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#1d28c2]">
 <button type="submit" class="px-4 py-2 rounded-full bg-[#1d28c2] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shrink-0 shadow">
 Check In
 </button>
@@ -722,7 +724,7 @@ Summary today
 </div>
 <div>
 <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Student ID / QR Code Value</label>
-<input type="text" id="new-student-id" required maxlength="11" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="2024-113678" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+<input type="text" id="new-student-id" required maxlength="12" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="2024-200401" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
 </div>
 <div class="grid grid-cols-2 gap-3">
 <div>
@@ -763,7 +765,7 @@ Save Student
 </div>
 <div>
 <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Student ID</label>
-<input type="text" id="edit-student-id" required maxlength="11" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+<input type="text" id="edit-student-id" required maxlength="12" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
 </div>
 <div class="grid grid-cols-2 gap-3">
 <div>
@@ -850,20 +852,21 @@ function enforceStudentIdDigitLimit(inputEl) {
   if (!inputEl) return '';
   let raw = String(inputEl.value || '').replace(/[^0-9-]/g, '');
   let digits = '';
+  let dashUsed = false;
   let formatted = '';
+
   for (let i = 0; i < raw.length; i++) {
     const ch = raw[i];
     if (ch >= '0' && ch <= '9') {
       if (digits.length >= 10) break;
       digits += ch;
       formatted += ch;
-      if (digits.length === 4 && i === raw.length - 1 && raw.includes('-')) {
-        formatted += '-';
-      }
-    } else if (ch === '-' && digits.length === 4 && !formatted.includes('-')) {
+    } else if (ch === '-' && !dashUsed) {
+      dashUsed = true;
       formatted += '-';
     }
   }
+
   inputEl.value = formatted;
   return formatted;
 }
@@ -1037,7 +1040,7 @@ function getBlockSession(blockName) {
   return null;
 }
 
-function handleStartSession() {
+async function handleStartSession() {
   const targetBlock = normalizeBlockName(activeBlock || 'ICS-01-502P');
   activeBlock = targetBlock;
   const todayKey = getIsoDateKey();
@@ -1054,16 +1057,15 @@ function handleStartSession() {
   saveSessionMeta();
 
   const blockStudents = getStudentsForBlock(targetBlock);
-  blockStudents.forEach(st => {
-    if (st.dateKey !== todayKey) {
-      st.status = 'Absent';
-      st.timeIn = '--:--';
-      st.checkedInToday = false;
-      st.dateKey = todayKey;
-      st.dateRecorded = getDetectedDateLabel(nowObj);
-      recordHistorySnapshot(st);
-    }
-  });
+  for (const st of blockStudents) {
+    st.status = 'Absent';
+    st.timeIn = '--:--';
+    st.checkedInToday = false;
+    st.dateKey = todayKey;
+    st.dateRecorded = getDetectedDateLabel(nowObj);
+    recordHistorySnapshot(st);
+    await persistCheckInToBackend(st, 'Absent');
+  }
 
   renderAllViews();
   syncScannedStudentCard(false);
@@ -1333,7 +1335,7 @@ async function handleStudentPortalSubmit(e) {
 
   const digitsLen = getDigitCount(studentNo);
   if (!fullName || digitsLen === 0 || digitsLen > 10) {
-    alert('Student ID must contain up to 10 numbers only (example: 2024-113678).');
+    alert('Student ID must contain up to 10 numbers only (example: 2024-200401).');
     return;
   }
   if (!blockCode || blockCode === 'UNASSIGNED') {
@@ -1503,10 +1505,14 @@ async function syncFromSupabaseBackend() {
       const localMatch = localById.get(sno.toLowerCase());
       const att = latestAttByStudent.get(sno);
       const blk = normalizeBlockName((att && att.block_code) || st.block_code || (localMatch && localMatch.block) || 'ICS-01-502P');
+      const blkSession = getBlockSession(blk);
       const isAttToday = att && att.dateKey === todayKey;
-      const statusVal = isAttToday
+      let statusVal = isAttToday
         ? att.status
         : ((localMatch && localMatch.dateKey === todayKey) ? localMatch.status : 'Absent');
+      if (blkSession && blkSession.startedAt && (!localMatch || !localMatch.checkedInToday)) {
+        statusVal = 'Absent';
+      }
       const isPresentOrLate = statusVal === 'Present' || statusVal === 'Late';
       const presentCount = attendanceRows.filter(
         a => String(a.student_no || '').trim() === sno && (a.status === 'Present' || a.status === 'Late')
@@ -1520,14 +1526,14 @@ async function syncFromSupabaseBackend() {
         id: sno,
         course: st.course || (localMatch && localMatch.course) || 'BSIT',
         block: blk,
-        timeIn: isAttToday ? att.timeIn : ((localMatch && localMatch.dateKey === todayKey) ? localMatch.timeIn : '--:--'),
+        timeIn: isPresentOrLate ? (isAttToday ? att.timeIn : ((localMatch && localMatch.timeIn) || '--:--')) : '--:--',
         dateRecorded: isAttToday ? att.dateRecorded : getDetectedDateLabel(),
         dateKey: isAttToday ? att.dateKey : todayKey,
         status: statusVal,
         presentDays: Math.max(presentCount, Number(localMatch && localMatch.presentDays) || 0),
         absentCount: Math.max(absentCount, Number(localMatch && localMatch.absentCount) || 0),
         pct: isPresentOrLate ? '100%' : '0%',
-        checkedInToday: isPresentOrLate
+        checkedInToday: isPresentOrLate && Boolean(localMatch && localMatch.checkedInToday && localMatch.dateKey === todayKey)
       };
     });
 
@@ -2832,6 +2838,7 @@ async function handleEndSession() {
   for (const st of blockStudents) {
     const alreadyScannedPresentOrLate =
       st.checkedInToday === true &&
+      st.dateKey === todayKey &&
       (st.status === 'Present' || st.status === 'Late');
 
     if (!alreadyScannedPresentOrLate) {
