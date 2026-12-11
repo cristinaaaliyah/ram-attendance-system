@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>School Attendance System</title>
+<title>Centro Attendance System</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -39,10 +39,14 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 .custom-gradient-bg {
-  background: linear-gradient(135deg, #05041a 0%, #11197a 55%, #1d28c2 100%);
+  background:
+    linear-gradient(135deg, rgba(5, 4, 26, 0.78) 0%, rgba(12, 18, 64, 0.72) 55%, rgba(17, 25, 122, 0.76) 100%),
+    url('/static/images/rtu_bg.jpg') center center / cover no-repeat fixed;
 }
 .login-hero-bg {
-  background: linear-gradient(180deg, #040314 0%, #1e28c4 100%);
+  background:
+    linear-gradient(180deg, rgba(4, 3, 20, 0.55) 0%, rgba(12, 18, 64, 0.78) 100%),
+    url('/static/images/rtu_bg.jpg') center center / cover no-repeat;
 }
 #qr-reader video {
   width: 100%;
@@ -62,6 +66,9 @@ html, body {
 @media (max-width: 639px) {
   .screen-view {
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+  .custom-gradient-bg {
+    background-attachment: scroll;
   }
   input, select {
     font-size: 16px;
@@ -85,7 +92,8 @@ button { touch-action: manipulation; }
 #screen-student-portal main { min-width: 0; }
 #screen-dashboard .overflow-x-auto,
 #screen-reports .overflow-x-auto,
-#screen-checkin .overflow-x-auto { max-width: 100%; -webkit-overflow-scrolling: touch; }
+#screen-checkin .overflow-x-auto,
+#screen-student-portal .overflow-x-auto { max-width: 100%; -webkit-overflow-scrolling: touch; }
 #student-table-rows, #report-table-rows { min-width: 0; }
 
 #qr-reader { max-width: 100%; }
@@ -106,10 +114,10 @@ button { touch-action: manipulation; }
 @media (max-width: 639px) {
   .screen-view { padding-left: 0.75rem; padding-right: 0.75rem; }
 
-  #screen-signup, #screen-login { flex-direction: column; }
+  #screen-signup, #screen-login { flex-direction: column; padding-left: 0; padding-right: 0; }
   #screen-signup > div:first-child,
   #screen-login > div:first-child {
-    width: 100%; min-height: 115px; border-radius: 0 0 2rem 0;
+    width: 100%; min-height: 140px; border-radius: 0 0 2rem 0;
   }
   #screen-signup > div:last-child,
   #screen-login > div:last-child { width: 100%; padding: 1rem; }
@@ -129,7 +137,7 @@ button { touch-action: manipulation; }
   #screen-dashboard aside button {
     flex: 0 0 auto; min-height: 40px; white-space: nowrap;
     padding: 0.55rem 0.75rem; border-radius: 0.75rem;
-    background: rgba(0,0,0,.22); font-size: 0.78rem;
+    background: rgba(0,0,0,.35); font-size: 0.78rem;
   }
   #screen-dashboard aside button i { width: auto; }
 
@@ -141,7 +149,8 @@ button { touch-action: manipulation; }
 
   #screen-dashboard main .overflow-x-auto,
   #screen-reports .overflow-x-auto,
-  #screen-checkin .overflow-x-auto { overflow-x: auto; }
+  #screen-checkin .overflow-x-auto,
+  #screen-student-portal .overflow-x-auto { overflow-x: auto; }
   #screen-dashboard main .min-w-\[540px\],
   #screen-dashboard main .min-w-\[620px\] { min-width: 540px; }
 
@@ -173,14 +182,126 @@ button { touch-action: manipulation; }
 <body class="bg-slate-950 text-slate-800 font-sans min-h-screen flex flex-col antialiased overflow-x-hidden">
 <div id="app-root" class="w-full min-h-screen flex flex-col justify-center items-center relative overflow-x-hidden">
 
+<!-- SCREEN 0: INTRO / LANDING PAGE -->
+<div id="screen-intro" class="screen-view w-full min-h-screen custom-gradient-bg text-white flex flex-col justify-between p-4 sm:p-8 lg:p-12">
+  <header class="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white text-[#1d28c2] flex items-center justify-center shadow-lg font-black text-lg sm:text-xl shrink-0">
+        <i class="fa-solid fa-qrcode"></i>
+      </div>
+      <div>
+        <div class="text-sm sm:text-lg font-extrabold tracking-tight leading-tight">RTU Attendance System</div>
+        <div class="text-[11px] sm:text-xs text-indigo-200 font-medium">Rizal Technological University</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 sm:gap-3">
+      <button type="button" onclick="switchScreen('login')" class="px-4 sm:px-5 py-2 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-sm text-white font-bold text-xs sm:text-sm border border-white/30 transition">
+        Sign In
+      </button>
+      <button type="button" onclick="switchScreen('signup')" class="px-4 sm:px-6 py-2 rounded-full bg-white text-[#1d28c2] hover:bg-indigo-50 font-extrabold text-xs sm:text-sm shadow-lg transition">
+        Sign Up
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-6xl w-full mx-auto my-auto py-8 sm:py-12 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-10 items-center">
+    <div class="lg:col-span-7 space-y-4 sm:space-y-6 text-center lg:text-left">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/15 border border-white/25 text-[11px] sm:text-xs font-bold tracking-wide uppercase">
+        <i class="fa-solid fa-shield-halved text-[#73e64d]"></i>
+        <span>Official @rtu.edu.ph Verified Access</span>
+      </div>
+      <h1 class="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-tight">
+        Centralized Room-Based Attendance System via QR Code Verification
+      </h1>
+      <p class="text-xs sm:text-base lg:text-lg text-slate-200 font-medium leading-relaxed max-w-2xl mx-auto lg:mx-0">
+        Built for Rizal Technological University classes—combining instant Student ID QR scanning, real-time block attendance monitoring, personal student attendance tracking, and Quick Query (QQ) natural language reporting.
+      </p>
+      <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 pt-2">
+        <button type="button" onclick="switchScreen('signup')" class="w-full sm:w-auto px-7 py-3.5 rounded-full bg-white text-[#1d28c2] hover:bg-indigo-50 font-extrabold text-sm sm:text-base shadow-xl transition transform active:scale-95 flex items-center justify-center gap-2">
+          <span>Get Started</span>
+          <i class="fa-solid fa-arrow-right"></i>
+        </button>
+        <button type="button" onclick="switchScreen('login')" class="w-full sm:w-auto px-7 py-3.5 rounded-full bg-black/50 hover:bg-black/70 text-white font-bold text-sm sm:text-base border border-white/30 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span>Already Registered? Sign In</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="lg:col-span-5 bg-white text-slate-900 rounded-[26px] sm:rounded-[32px] p-5 sm:p-7 shadow-2xl border-2 border-slate-900 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">About the System</h2>
+        <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-[#1d28c2] text-[11px] font-extrabold">Web & Mobile</span>
+      </div>
+      <div class="space-y-3 text-xs sm:text-sm">
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-xl bg-indigo-100 text-[#1d28c2] flex items-center justify-center shrink-0 mt-0.5">
+            <i class="fa-solid fa-qrcode"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-slate-900">QR Code Check-In & Grace Period</div>
+            <p class="text-slate-600 font-medium">Students generate their personal QR pass; scans within 15 minutes of Start Session record as Present, and after 15 minutes as Late.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+            <i class="fa-solid fa-user-graduate"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-slate-900">Separate Student & Professor Portals</div>
+            <p class="text-slate-600 font-medium">Students view only their own class attendance records and QR pass, while professors manage block sessions and export CSV reports.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+            <i class="fa-solid fa-envelope-circle-check"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-slate-900">RTU Account & Email OTP Security</div>
+            <p class="text-slate-600 font-medium">Restricted strictly to active <span class="font-bold text-slate-800">@rtu.edu.ph</span> accounts with 6-digit email verification on every sign up and sign in.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0 mt-0.5">
+            <i class="fa-solid fa-bolt"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-slate-900">Quick Query (QQ) Assistant</div>
+            <p class="text-slate-600 font-medium">Ask natural language questions by text or voice to check attendance status, late arrivals, block summaries, and system details.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="max-w-6xl w-full mx-auto text-center sm:text-left text-[11px] sm:text-xs text-slate-300 font-medium pt-2">
+    Rizal Technological University • Centralized Room-Based Attendance System
+  </footer>
+</div>
+
 <!-- SCREEN 1: SIGN UP PAGE -->
-<div id="screen-signup" class="screen-view w-full min-h-screen flex flex-col md:flex-row bg-white">
-<div class="w-full md:w-[46%] min-h-[160px] sm:min-h-[280px] md:min-h-screen login-hero-bg rounded-br-[48px] sm:rounded-br-[56px] md:rounded-r-[80px] shrink-0"></div>
+<div id="screen-signup" class="screen-view hidden w-full min-h-screen flex flex-col md:flex-row bg-white">
+<div class="w-full md:w-[46%] min-h-[160px] sm:min-h-[280px] md:min-h-screen login-hero-bg rounded-br-[48px] sm:rounded-br-[56px] md:rounded-r-[80px] shrink-0 relative flex flex-col justify-between p-5 sm:p-8 text-white">
+  <div>
+    <button type="button" onclick="switchScreen('intro')" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/50 hover:bg-black/70 text-white text-xs font-bold border border-white/25 transition">
+      <i class="fa-solid fa-arrow-left"></i>
+      <span>Intro Page</span>
+    </button>
+  </div>
+  <div class="hidden md:block space-y-2 max-w-sm">
+    <div class="text-xs font-bold uppercase tracking-wider text-indigo-200">Rizal Technological University</div>
+    <h2 class="text-2xl font-black leading-snug">RTU QR Code Attendance Portal</h2>
+    <p class="text-xs text-slate-200 leading-relaxed">Sign up using your official @rtu.edu.ph email address to receive your email verification code.</p>
+  </div>
+</div>
 <div class="w-full md:w-[54%] flex-1 flex flex-col items-center justify-center p-4 sm:p-14 bg-white relative">
 <div class="w-full max-w-md bg-white rounded-[26px] sm:rounded-[32px] border-2 border-slate-900 p-5 sm:p-10 shadow-xl space-y-5 sm:space-y-6">
-<h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 flex items-center gap-1.5">
-Sign <span class="text-[#1f29c7]">Up</span>
-</h1>
+<div class="flex items-center justify-between">
+  <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 flex items-center gap-1.5">
+    Sign <span class="text-[#1f29c7]">Up</span>
+  </h1>
+  <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-indigo-50 text-[#1f29c7] border border-indigo-200">@rtu.edu.ph Only</span>
+</div>
 <form onsubmit="handleSignUp(event)" class="space-y-3.5 sm:space-y-4">
 <div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2">
 <span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Sign Up As:</span>
@@ -196,18 +317,21 @@ Prof
 </div>
 <div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center space-x-2">
 <span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Full Name:</span>
-<input type="text" id="signup-name" required placeholder="" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
+<input type="text" id="signup-name" required placeholder="Dela Cruz, Juan M." class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
 </div>
+<div class="space-y-1">
 <div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center space-x-2">
-<span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Email:</span>
-<input type="email" id="signup-email" required placeholder="" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
+<span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">RTU Email:</span>
+<input type="email" id="signup-email" required placeholder="2024-113675@rtu.edu.ph" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
+</div>
+<p id="signup-email-hint" class="text-[11px] font-semibold text-slate-500 px-1">Must be an active RTU email (e.g., faculty@rtu.edu.ph or 2024-113675@rtu.edu.ph).</p>
 </div>
 <div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center space-x-2">
 <span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Password:</span>
-<input type="password" id="signup-password" required placeholder="" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
+<input type="password" id="signup-password" required minlength="6" placeholder="Min. 6 characters" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
 </div>
-<button type="submit" class="w-full py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-[#050214] to-[#232cc4] text-white font-bold text-base sm:text-lg shadow-lg hover:opacity-95 transition transform active:scale-95">
-Sign Up
+<button type="submit" id="signup-submit-btn" class="w-full py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-[#050214] to-[#232cc4] text-white font-bold text-base sm:text-lg shadow-lg hover:opacity-95 transition transform active:scale-95">
+Sign Up & Send Code
 </button>
 </form>
 <p class="text-center text-xs sm:text-sm font-semibold text-slate-700 pt-1">
@@ -222,23 +346,38 @@ Sign In
 
 <!-- SCREEN 2: SIGN IN / LOG IN PAGE -->
 <div id="screen-login" class="screen-view hidden w-full min-h-screen flex flex-col md:flex-row bg-white">
-<div class="w-full md:w-[46%] min-h-[160px] sm:min-h-[280px] md:min-h-screen login-hero-bg rounded-br-[48px] sm:rounded-br-[56px] md:rounded-r-[80px] shrink-0"></div>
+<div class="w-full md:w-[46%] min-h-[160px] sm:min-h-[280px] md:min-h-screen login-hero-bg rounded-br-[48px] sm:rounded-br-[56px] md:rounded-r-[80px] shrink-0 relative flex flex-col justify-between p-5 sm:p-8 text-white">
+  <div>
+    <button type="button" onclick="switchScreen('intro')" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/50 hover:bg-black/70 text-white text-xs font-bold border border-white/25 transition">
+      <i class="fa-solid fa-arrow-left"></i>
+      <span>Intro Page</span>
+    </button>
+  </div>
+  <div class="hidden md:block space-y-2 max-w-sm">
+    <div class="text-xs font-bold uppercase tracking-wider text-indigo-200">Rizal Technological University</div>
+    <h2 class="text-2xl font-black leading-snug">Welcome Back, RTU User</h2>
+    <p class="text-xs text-slate-200 leading-relaxed">Sign in with your verified, active @rtu.edu.ph account. A confirmation OTP will be sent to verify your login.</p>
+  </div>
+</div>
 <div class="w-full md:w-[54%] flex-1 flex flex-col items-center justify-center p-4 sm:p-14 bg-white relative">
 <div class="w-full max-w-md bg-white rounded-[26px] sm:rounded-[32px] border-2 border-slate-900 p-5 sm:p-10 shadow-xl space-y-5 sm:space-y-6">
-<h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 flex items-center gap-1.5">
-Sign <span class="text-[#1f29c7]">In</span>
-</h1>
+<div class="flex items-center justify-between">
+  <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 flex items-center gap-1.5">
+    Sign <span class="text-[#1f29c7]">In</span>
+  </h1>
+  <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-indigo-50 text-[#1f29c7] border border-indigo-200">@rtu.edu.ph Only</span>
+</div>
 <form onsubmit="handleLogin(event)" class="space-y-4 sm:space-y-5">
 <div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center space-x-2">
-<span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Email:</span>
-<input type="email" id="login-email" required placeholder="" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
+<span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">RTU Email:</span>
+<input type="email" id="login-email" required placeholder="2024-113675@rtu.edu.ph" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
 </div>
 <div class="bg-[#d6d6d6] rounded-xl border border-slate-900 px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-center space-x-2">
 <span class="text-xs sm:text-sm font-semibold text-slate-900 shrink-0">Password:</span>
 <input type="password" id="login-password" required placeholder="" class="bg-transparent text-sm text-slate-900 font-medium focus:outline-none flex-1 min-w-0">
 </div>
-<button type="submit" class="w-full py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-[#050214] to-[#232cc4] text-white font-bold text-base sm:text-lg shadow-lg hover:opacity-95 transition transform active:scale-95">
-Sign In
+<button type="submit" id="login-submit-btn" class="w-full py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-[#050214] to-[#232cc4] text-white font-bold text-base sm:text-lg shadow-lg hover:opacity-95 transition transform active:scale-95">
+Sign In & Verify Email
 </button>
 </form>
 <p class="text-center text-xs sm:text-sm font-semibold text-slate-700 pt-1">
@@ -251,19 +390,75 @@ Sign Up
 </div>
 </div>
 
-<!-- SCREEN 2B: STUDENT PORTAL PAGE (STUDENT ONLY - QR GENERATOR) -->
-<div id="screen-student-portal" class="screen-view hidden w-full min-h-screen custom-gradient-bg text-white flex flex-col p-3.5 sm:p-8 lg:p-10 justify-between">
-<header class="flex items-center justify-between gap-3 mb-4 sm:mb-8">
-<div>
-<h1 class="text-lg sm:text-3xl font-extrabold tracking-tight">Student QR Pass</h1>
-<p class="text-xs sm:text-sm text-indigo-200 font-medium">Enter your details to generate your QR code</p>
+<!-- EMAIL OTP VERIFICATION MODAL (FOR BOTH SIGN UP & SIGN IN) -->
+<div id="otp-verification-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+  <div class="bg-white rounded-[28px] max-w-md w-full p-6 sm:p-8 text-slate-900 shadow-2xl border-2 border-slate-900 space-y-4">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-full bg-indigo-100 text-[#1d28c2] flex items-center justify-center text-lg">
+          <i class="fa-solid fa-envelope-open-text"></i>
+        </div>
+        <div>
+          <h2 id="otp-modal-title" class="text-base sm:text-lg font-extrabold text-slate-900">Email Verification</h2>
+          <p class="text-[11px] font-semibold text-slate-500">RTU Account Authentication</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeOtpModal()" class="text-slate-400 hover:text-slate-800 text-xl p-1">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <p id="otp-modal-desc" class="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed">
+      We sent a 6-digit verification code to your RTU email. Enter it below to continue.
+    </p>
+
+    <div id="otp-dev-preview-box" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3 text-xs text-amber-950 font-semibold">
+      <div class="font-extrabold uppercase text-[10px] tracking-wider text-amber-800">Confirmation Email Code</div>
+      <div class="mt-0.5">Your 6-digit verification code is: <span id="otp-dev-code-val" class="font-black text-base tracking-widest text-[#1d28c2]">------</span></div>
+    </div>
+
+    <form onsubmit="handleVerifyOtpSubmit(event)" class="space-y-4">
+      <div>
+        <label class="block text-xs font-bold uppercase text-slate-700 mb-1">6-Digit Verification Code</label>
+        <input type="text" id="otp-code-input" required maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="000000" class="w-full border-2 border-slate-900 rounded-2xl px-4 py-3 text-center text-xl font-black tracking-[0.4em] text-slate-900 focus:outline-none focus:border-[#1d28c2]">
+      </div>
+      <div class="flex items-center justify-between text-xs">
+        <button type="button" onclick="resendPendingOtp()" class="font-extrabold text-[#1d28c2] hover:underline">
+          Resend Verification Code
+        </button>
+        <span class="text-slate-500 font-semibold">Expires in 10 mins</span>
+      </div>
+      <button type="submit" id="otp-verify-submit-btn" class="w-full py-3 rounded-full bg-gradient-to-r from-[#050214] to-[#232cc4] text-white font-bold text-sm sm:text-base shadow-lg hover:opacity-95 transition">
+        Verify & Continue
+      </button>
+    </form>
+  </div>
 </div>
-<button type="button" onclick="logoutCurrentUser()" class="px-4 py-2 rounded-full bg-black/80 hover:bg-black text-white text-xs sm:text-sm font-bold border border-slate-700 shrink-0">
-Sign Out
-</button>
+
+<!-- SCREEN 2B: STUDENT PORTAL PAGE (STUDENT ONLY - QR PASS TAB & MY ATTENDANCE TAB) -->
+<div id="screen-student-portal" class="screen-view hidden w-full min-h-screen custom-gradient-bg text-white flex flex-col p-3.5 sm:p-8 lg:p-10 justify-between">
+<header class="max-w-5xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-6">
+<div class="min-w-0">
+<h1 class="text-lg sm:text-3xl font-extrabold tracking-tight">Student Portal</h1>
+<p id="student-portal-subtitle" class="text-xs sm:text-sm text-indigo-200 font-medium truncate">RTU Student Account</p>
+</div>
+<div class="flex items-center gap-2 sm:gap-3 shrink-0">
+  <div class="bg-black/40 p-1 rounded-full border border-white/25 flex items-center gap-1">
+    <button type="button" id="student-tab-btn-qr" onclick="switchStudentPortalTab('qr')" class="px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold bg-white text-[#1d28c2] shadow transition">
+      <i class="fa-solid fa-qrcode mr-1"></i> QR Pass
+    </button>
+    <button type="button" id="student-tab-btn-attendance" onclick="switchStudentPortalTab('attendance')" class="px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold text-white hover:bg-white/15 transition">
+      <i class="fa-solid fa-clipboard-check mr-1"></i> My Attendance
+    </button>
+  </div>
+  <button type="button" onclick="logoutCurrentUser()" class="px-4 py-2 rounded-full bg-black/80 hover:bg-black text-white text-xs sm:text-sm font-bold border border-slate-700 shrink-0">
+    Sign Out
+  </button>
+</div>
 </header>
 
-<div class="max-w-4xl w-full mx-auto my-auto grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+<!-- STUDENT TAB 1: QR PASS GENERATOR (UNCHANGED LAYOUT) -->
+<div id="student-portal-tab-qr" class="max-w-4xl w-full mx-auto my-auto grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
 <div class="bg-[#cfd6de] rounded-[24px] sm:rounded-[32px] p-4 sm:p-6 text-slate-900 shadow-2xl">
 <form onsubmit="handleStudentPortalSubmit(event)" class="bg-white rounded-[20px] sm:rounded-[24px] p-4 sm:p-6 space-y-3.5 sm:space-y-4 shadow-sm">
 <h2 class="text-base sm:text-xl font-extrabold text-slate-900">Student Information</h2>
@@ -273,7 +468,7 @@ Sign Out
 </div>
 <div>
 <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Student ID</label>
-<input type="text" id="portal-student-id" required maxlength="12" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="2024-200401" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+<input type="text" id="portal-student-id" required maxlength="12" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="2024-113675" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
 </div>
 <div>
 <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Course</label>
@@ -311,6 +506,58 @@ Generate QR Code
 </div>
 </div>
 
+<!-- STUDENT TAB 2: MY ATTENDANCE RECORDS (PERSONAL RECORDS ONLY) -->
+<div id="student-portal-tab-attendance" class="hidden max-w-5xl w-full mx-auto my-auto bg-[#cfd6de] rounded-[24px] sm:rounded-[32px] p-4 sm:p-6 text-slate-900 shadow-2xl space-y-4">
+  <div class="bg-white rounded-[20px] sm:rounded-[24px] p-4 sm:p-6 shadow-sm flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-base sm:text-xl font-extrabold text-slate-900">My Class Attendance Record</h2>
+      <p id="student-att-owner-label" class="text-xs sm:text-sm font-semibold text-slate-600">Showing attendance records for your RTU student account only</p>
+    </div>
+    <button type="button" onclick="loadMyStudentAttendanceRecords()" class="px-4 py-2 rounded-full bg-[#1d28c2] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow flex items-center gap-1.5 transition">
+      <i class="fa-solid fa-rotate"></i>
+      <span>Refresh Records</span>
+    </button>
+  </div>
+
+  <!-- Summary Counters for this Student Only -->
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <div class="bg-white rounded-[18px] p-3.5 sm:p-4 text-center shadow-sm">
+      <div class="text-xs font-extrabold uppercase text-slate-500">Present</div>
+      <div id="my-att-present-count" class="text-xl sm:text-3xl font-black text-[#62dc39] mt-0.5">0</div>
+    </div>
+    <div class="bg-white rounded-[18px] p-3.5 sm:p-4 text-center shadow-sm">
+      <div class="text-xs font-extrabold uppercase text-slate-500">Late</div>
+      <div id="my-att-late-count" class="text-xl sm:text-3xl font-black text-[#f7942a] mt-0.5">0</div>
+    </div>
+    <div class="bg-white rounded-[18px] p-3.5 sm:p-4 text-center shadow-sm">
+      <div class="text-xs font-extrabold uppercase text-slate-500">Absent</div>
+      <div id="my-att-absent-count" class="text-xl sm:text-3xl font-black text-[#ff2b2b] mt-0.5">0</div>
+    </div>
+    <div class="bg-white rounded-[18px] p-3.5 sm:p-4 text-center shadow-sm">
+      <div class="text-xs font-extrabold uppercase text-slate-500">Attendance Rate</div>
+      <div id="my-att-rate-val" class="text-xl sm:text-3xl font-black text-[#1d28c2] mt-0.5">0%</div>
+    </div>
+  </div>
+
+  <!-- Table of Attended / Recorded Classes for this Student -->
+  <div class="bg-white rounded-[20px] sm:rounded-[24px] overflow-x-auto shadow-sm">
+    <div class="min-w-[520px]">
+      <div class="bg-[#e4e4e4] px-4 sm:px-6 py-3 font-bold text-slate-900 grid grid-cols-12 text-xs sm:text-sm border-b border-slate-300">
+        <div class="col-span-3">Block / Class</div>
+        <div class="col-span-3">Professor</div>
+        <div class="col-span-2">Date</div>
+        <div class="col-span-2">Time-In</div>
+        <div class="col-span-2 text-right">Status</div>
+      </div>
+      <div id="my-student-attendance-rows" class="divide-y divide-slate-200 max-h-72 overflow-y-auto">
+        <div class="px-6 py-6 text-center text-xs sm:text-sm font-semibold text-slate-500">
+          No class attendance records yet. Once your professor scans your QR code in class, your record will appear here.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="w-4"></div>
 </div>
 
@@ -340,7 +587,6 @@ OK
 <h1 class="text-base sm:text-3xl font-extrabold tracking-tight truncate">School Attendance</h1>
 </div>
 <div class="flex items-center gap-2 sm:gap-4 w-full sm:w-auto sm:ml-auto justify-between sm:justify-end min-w-0 relative z-20">
-<!-- SEARCH BAR ON LEFT SIDE OF NOTIF BELL -->
 <div class="bg-black/95 rounded-full px-3.5 sm:px-5 py-2 flex items-center space-x-2 border border-slate-700 flex-1 sm:flex-initial sm:w-56 lg:w-64 min-w-0 relative z-30">
 <input type="text" id="dashboard-search-input" oninput="filterTable(this.value)" onkeyup="filterTable(this.value)" placeholder="Search student..." class="bg-transparent text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none w-full min-w-0">
 <i class="fa-solid fa-magnifying-glass text-white text-xs sm:text-sm shrink-0"></i>
@@ -496,7 +742,7 @@ Scan within 15 mins of Start Session = Present • After 15 mins = Late
 </p>
 <div id="qr-scan-feedback-banner" class="hidden w-full rounded-2xl px-4 py-2.5 text-xs font-extrabold border"></div>
 <form onsubmit="handleManualStudentCheckIn(event)" class="w-full flex items-center gap-2 pt-1">
-<input type="text" id="manual-checkin-student-id" maxlength="12" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="Manual Student ID (e.g. 2024-200401)" class="flex-1 min-w-0 bg-white border border-slate-300 rounded-full px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#1d28c2]">
+<input type="text" id="manual-checkin-student-id" maxlength="12" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="Manual Student ID (e.g. 2024-113675)" class="flex-1 min-w-0 bg-white border border-slate-300 rounded-full px-3.5 py-2 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#1d28c2]">
 <button type="submit" class="px-4 py-2 rounded-full bg-[#1d28c2] hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shrink-0 shadow">
 Check In
 </button>
@@ -660,7 +906,7 @@ Quick Query
 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-[#1d28c2]">Quick Query</span>
 </div>
 <div id="ai-welcome-bubble" class="bg-[#e6e5e5] text-slate-900 font-medium text-xs sm:text-base px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl inline-block">
-Hi! I'm QQ (Quick Query). Ask me who's present, late, or absent today, or check any student's status.
+Hi! I'm QQ (Quick Query). Ask me who's present, late, or absent today, check any student's record, or ask how this system works.
 </div>
 <div class="flex flex-wrap gap-2 pt-1">
 <button type="button" onclick='executeAiPrompt("Who\x27s present today?")' class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
@@ -672,11 +918,11 @@ Who's late today?
 <button type="button" onclick='executeAiPrompt("Who\x27s absent today?")' class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
 Who's absent today?
 </button>
-<button type="button" onclick='executeAiPrompt("Who arrived first?")' class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
-Who arrived first?
-</button>
 <button type="button" onclick='executeAiPrompt("Attendance summary today")' class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
 Summary today
+</button>
+<button type="button" onclick='executeAiPrompt("How does this system work?")' class="px-3 py-1.5 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-800 hover:text-[#1d28c2] font-bold text-xs border border-slate-300 transition">
+About this system
 </button>
 </div>
 </div>
@@ -696,7 +942,7 @@ Summary today
 </div>
 
 <div class="max-w-5xl w-full mx-auto bg-[#e6e5e5] rounded-full p-1.5 sm:p-2 flex items-center justify-between shadow-2xl mt-3.5 sm:mt-4">
-<input type="text" id="ai-custom-input" onkeypress="if(event.key==='Enter') sendCustomAiMessage()" placeholder="Ask QQ (e.g., Who's present today?)..." class="bg-white rounded-full px-3.5 sm:px-6 py-2 sm:py-3 text-slate-900 focus:outline-none flex-1 text-xs sm:text-base mr-2 sm:mr-3 min-w-0">
+<input type="text" id="ai-custom-input" onkeypress="if(event.key==='Enter') sendCustomAiMessage()" placeholder="Ask QQ about attendance records or system features..." class="bg-white rounded-full px-3.5 sm:px-6 py-2 sm:py-3 text-slate-900 focus:outline-none flex-1 text-xs sm:text-base mr-2 sm:mr-3 min-w-0">
 <div class="bg-[#4b69d4] text-white rounded-full px-3.5 sm:px-6 py-2 sm:py-2.5 flex items-center space-x-3 sm:space-x-6 shrink-0 font-bold text-xs sm:text-base">
 <button onclick="sendCustomAiMessage()" class="hover:text-slate-200 transition">Send</button>
 <button id="ai-mic-btn" type="button" onclick="triggerMicInput()" class="hover:text-slate-200 transition flex items-center gap-1 sm:gap-1.5">
@@ -724,7 +970,7 @@ Summary today
 </div>
 <div>
 <label class="block text-xs font-bold uppercase text-slate-700 mb-1">Student ID / QR Code Value</label>
-<input type="text" id="new-student-id" required maxlength="12" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="2024-200401" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
+<input type="text" id="new-student-id" required maxlength="12" inputmode="numeric" oninput="enforceStudentIdDigitLimit(this)" placeholder="2024-113675" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-[#1d28c2]">
 </div>
 <div class="grid grid-cols-2 gap-3">
 <div>
@@ -843,10 +1089,23 @@ Close
 const STORAGE_KEY_PREFIX = 'ram_attendance_students_v9_';
 const HISTORY_STORAGE_KEY_PREFIX = 'ram_attendance_history_v3_';
 const SESSION_STATE_KEY_PREFIX = 'ram_attendance_session_meta_v2_';
-const USERS_STORAGE_KEY = 'ram_attendance_users_v3';
+const USERS_STORAGE_KEY = 'ram_attendance_users_v4';
 const SESSION_STORAGE_KEY = 'ram_attendance_active_session_v1';
 const STUDENT_PROFILES_STORAGE_KEY = 'ram_attendance_student_portal_profiles_v1';
 const LATE_THRESHOLD_MINUTES = 15;
+const RTU_EMAIL_PATTERN = /^[a-z0-9._-]+@rtu\.edu\.ph$/i;
+const RTU_STUDENT_EMAIL_PATTERN = /^(\d{4}-\d{4,10})@rtu\.edu\.ph$/i;
+
+let pendingOtpFlow = null;
+
+function isValidRtuEmail(email) {
+  return RTU_EMAIL_PATTERN.test(String(email || '').trim());
+}
+
+function inferStudentNoFromEmail(email) {
+  const m = String(email || '').trim().match(RTU_STUDENT_EMAIL_PATTERN);
+  return m ? m[1] : '';
+}
 
 function enforceStudentIdDigitLimit(inputEl) {
   if (!inputEl) return '';
@@ -1234,6 +1493,9 @@ function setSignupRole(role) {
   const inputEl = document.getElementById('signup-role');
   const studentBtn = document.getElementById('role-btn-student');
   const profBtn = document.getElementById('role-btn-prof');
+  const emailInput = document.getElementById('signup-email');
+  const hintEl = document.getElementById('signup-email-hint');
+
   if (inputEl) inputEl.value = chosen;
   if (studentBtn) {
     studentBtn.className = chosen === 'student'
@@ -1245,6 +1507,151 @@ function setSignupRole(role) {
       ? 'px-3.5 py-1 rounded-full text-xs font-extrabold border border-slate-900 bg-[#1f29c7] text-white transition'
       : 'px-3.5 py-1 rounded-full text-xs font-extrabold border border-slate-900 bg-white text-slate-900 transition';
   }
+  if (emailInput) {
+    emailInput.placeholder = chosen === 'student' ? '2024-113675@rtu.edu.ph' : 'jdelacruz@rtu.edu.ph';
+  }
+  if (hintEl) {
+    hintEl.innerText = chosen === 'student'
+      ? 'Student RTU email format required (example: 2024-113675@rtu.edu.ph). Expired accounts are blocked.'
+      : 'Faculty RTU email format required (example: jdelacruz@rtu.edu.ph). Expired accounts are blocked.';
+  }
+}
+
+function switchStudentPortalTab(tabName) {
+  const isAtt = tabName === 'attendance';
+  const qrTabEl = document.getElementById('student-portal-tab-qr');
+  const attTabEl = document.getElementById('student-portal-tab-attendance');
+  const qrBtn = document.getElementById('student-tab-btn-qr');
+  const attBtn = document.getElementById('student-tab-btn-attendance');
+
+  if (qrTabEl) qrTabEl.classList.toggle('hidden', isAtt);
+  if (attTabEl) attTabEl.classList.toggle('hidden', !isAtt);
+
+  if (qrBtn) {
+    qrBtn.className = !isAtt
+      ? 'px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold bg-white text-[#1d28c2] shadow transition'
+      : 'px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold text-white hover:bg-white/15 transition';
+  }
+  if (attBtn) {
+    attBtn.className = isAtt
+      ? 'px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold bg-white text-[#1d28c2] shadow transition'
+      : 'px-3.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold text-white hover:bg-white/15 transition';
+  }
+
+  if (isAtt) {
+    loadMyStudentAttendanceRecords();
+  }
+}
+
+function getAllLocalRecordsForStudent(studentNo) {
+  const targetSno = String(studentNo || '').trim().toLowerCase();
+  if (!targetSno) return [];
+  const collected = [];
+  const seenKeys = new Set();
+
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k.startsWith(HISTORY_STORAGE_KEY_PREFIX) || k.startsWith(STORAGE_KEY_PREFIX)) {
+        const profEmail = k.startsWith(HISTORY_STORAGE_KEY_PREFIX)
+          ? k.slice(HISTORY_STORAGE_KEY_PREFIX.length)
+          : k.slice(STORAGE_KEY_PREFIX.length);
+        const list = JSON.parse(localStorage.getItem(k) || '[]');
+        if (Array.isArray(list)) {
+          list.forEach(item => {
+            if (String(item.id || '').trim().toLowerCase() === targetSno) {
+              const blk = normalizeBlockName(item.block);
+              const dLabel = item.dateRecorded || getDetectedDateLabel();
+              const dedupKey = `${blk}|${dLabel}`;
+              if (!seenKeys.has(dedupKey)) {
+                seenKeys.add(dedupKey);
+                collected.push({
+                  student_no: item.id,
+                  block_code: blk,
+                  recorded_date: dLabel,
+                  status: item.status || 'Absent',
+                  time_in: item.timeIn || '--:--',
+                  prof_email: profEmail,
+                  prof_name: profEmail && profEmail !== 'guest_prof' ? inferDisplayNameFromEmail(profEmail) : 'Class Instructor'
+                });
+              }
+            }
+          });
+        }
+      }
+    }
+  } catch (e) {}
+
+  return collected;
+}
+
+async function loadMyStudentAttendanceRecords() {
+  const sessionUser = getActiveSessionUser();
+  if (!sessionUser || sessionUser.role !== 'student') return;
+
+  const profiles = loadStudentPortalProfiles();
+  const key = (sessionUser.email || '').toLowerCase();
+  const savedProfile = profiles[key] || {};
+  const studentNo = (savedProfile.studentNo || sessionUser.studentNo || inferStudentNoFromEmail(sessionUser.email) || '').trim();
+
+  const ownerLabel = document.getElementById('student-att-owner-label');
+  if (ownerLabel) {
+    ownerLabel.innerText = studentNo
+      ? `Student ID: ${studentNo} (${sessionUser.email}) — Personal Class Attendance Only`
+      : `Account: ${sessionUser.email} — Enter your Student ID in QR Pass tab if not yet linked`;
+  }
+
+  let records = getAllLocalRecordsForStudent(studentNo);
+
+  try {
+    const queryParams = new URLSearchParams();
+    if (studentNo) queryParams.set('student_no', studentNo);
+    if (sessionUser.email) queryParams.set('student_email', sessionUser.email);
+    const res = await fetch(`/api/student_attendance?${queryParams.toString()}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.ok && Array.isArray(data.records)) {
+        const mergedMap = new Map();
+        records.forEach(r => mergedMap.set(`${r.block_code}|${r.recorded_date}`, r));
+        data.records.forEach(r => mergedMap.set(`${r.block_code}|${r.recorded_date}`, r));
+        records = Array.from(mergedMap.values());
+      }
+    }
+  } catch (err) {}
+
+  const pCount = records.filter(r => r.status === 'Present').length;
+  const lCount = records.filter(r => r.status === 'Late').length;
+  const aCount = records.filter(r => r.status === 'Absent').length;
+  const total = records.length;
+  const rate = total > 0 ? Math.round(((pCount + lCount) / total) * 100) + '%' : '0%';
+
+  document.getElementById('my-att-present-count').innerText = pCount;
+  document.getElementById('my-att-late-count').innerText = lCount;
+  document.getElementById('my-att-absent-count').innerText = aCount;
+  document.getElementById('my-att-rate-val').innerText = rate;
+
+  const rowsEl = document.getElementById('my-student-attendance-rows');
+  if (!rowsEl) return;
+
+  if (!records.length) {
+    rowsEl.innerHTML = `<div class="px-6 py-6 text-center text-xs sm:text-sm font-semibold text-slate-500">No class attendance records found for your account yet.</div>`;
+    return;
+  }
+
+  rowsEl.innerHTML = records.map(r => `
+    <div class="px-4 sm:px-6 py-3 sm:py-3.5 grid grid-cols-12 items-center text-xs sm:text-sm font-semibold text-slate-900">
+      <div class="col-span-3 font-extrabold text-slate-900 truncate pr-2">${normalizeBlockName(r.block_code)}</div>
+      <div class="col-span-3 text-slate-700 truncate pr-2">${r.prof_name || 'Class Instructor'}</div>
+      <div class="col-span-2 text-slate-800">${r.recorded_date || '--'}</div>
+      <div class="col-span-2 text-slate-800">${r.time_in || '--:--'}</div>
+      <div class="col-span-2 text-right">
+        <span class="${getStatusBadgeClass(r.status)} px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold inline-block">
+          ${r.status}
+        </span>
+      </div>
+    </div>
+  `).join('');
 }
 
 function renderPortalQrCard(profile) {
@@ -1298,14 +1705,22 @@ function renderPortalQrCard(profile) {
 
 function hydrateStudentPortalFromSession() {
   const sessionUser = getActiveSessionUser();
+  const subEl = document.getElementById('student-portal-subtitle');
+  if (subEl && sessionUser) {
+    subEl.innerText = `${sessionUser.fullName || 'Student'} • ${sessionUser.email || ''}`;
+  }
   const profiles = loadStudentPortalProfiles();
   const key = (sessionUser && sessionUser.email) ? sessionUser.email.toLowerCase() : '_default';
+  const inferredId = sessionUser ? (sessionUser.studentNo || inferStudentNoFromEmail(sessionUser.email)) : '';
   const saved = profiles[key] || {
     fullName: (sessionUser && sessionUser.fullName) || '',
-    studentNo: '',
+    studentNo: inferredId || '',
     course: 'BSIT',
     blockCode: ''
   };
+  if (!saved.studentNo && inferredId) {
+    saved.studentNo = inferredId;
+  }
   const nameInput = document.getElementById('portal-student-name');
   const idInput = document.getElementById('portal-student-id');
   const courseInput = document.getElementById('portal-student-course');
@@ -1335,7 +1750,7 @@ async function handleStudentPortalSubmit(e) {
 
   const digitsLen = getDigitCount(studentNo);
   if (!fullName || digitsLen === 0 || digitsLen > 10) {
-    alert('Student ID must contain up to 10 numbers only (example: 2024-200401).');
+    alert('Student ID must contain up to 10 numbers only (example: 2024-113675).');
     return;
   }
   if (!blockCode || blockCode === 'UNASSIGNED') {
@@ -1349,6 +1764,25 @@ async function handleStudentPortalSubmit(e) {
   const profiles = loadStudentPortalProfiles();
   profiles[key] = profileData;
   saveStudentPortalProfiles(profiles);
+
+  if (sessionUser) {
+    sessionUser.studentNo = studentNo;
+    setActiveSessionUser(sessionUser);
+  }
+
+  try {
+    await fetch('/api/student_profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_no: studentNo,
+        full_name: fullName,
+        course: course,
+        block_code: blockCode,
+        student_email: sessionUser ? sessionUser.email : null
+      })
+    });
+  } catch (err) {}
 
   renderPortalQrCard(profileData);
 }
@@ -1437,7 +1871,7 @@ function logoutCurrentUser() {
   updateRestoreBanner();
   document.getElementById('login-email').value = '';
   document.getElementById('login-password').value = '';
-  switchScreen('login');
+  switchScreen('intro');
 }
 
 function inferDisplayNameFromEmail(email) {
@@ -1738,6 +2172,7 @@ function switchScreen(screenId) {
     target.classList.remove('hidden');
     if (screenId === 'student-portal') {
       hydrateStudentPortalFromSession();
+      switchStudentPortalTab('qr');
     } else if (screenId === 'checkin') {
       updateCheckInHeader();
       scannedIndex = 0;
@@ -1760,135 +2195,285 @@ function switchScreen(screenId) {
   }
 }
 
-async function handleSignUp(e) {
-  e.preventDefault();
-  const fullName = document.getElementById('signup-name').value.trim();
-  const email = document.getElementById('signup-email').value.trim();
-  const password = document.getElementById('signup-password').value;
-  const roleInput = document.getElementById('signup-role');
-  const role = (roleInput && roleInput.value === 'student') ? 'student' : 'prof';
-  if (!fullName || !email || !password) return;
+function openOtpVerificationModal(flowData, devOtpCode = '') {
+  pendingOtpFlow = flowData;
+  const titleEl = document.getElementById('otp-modal-title');
+  const descEl = document.getElementById('otp-modal-desc');
+  const devBox = document.getElementById('otp-dev-preview-box');
+  const devVal = document.getElementById('otp-dev-code-val');
+  const inputEl = document.getElementById('otp-code-input');
 
+  if (titleEl) {
+    titleEl.innerText = flowData.purpose === 'signup'
+      ? 'Confirm RTU Registration'
+      : 'Confirm RTU Sign In';
+  }
+  if (descEl) {
+    descEl.innerText = `A 6-digit verification code was sent to ${flowData.email}. Enter the code below to authenticate your RTU account.`;
+  }
+  if (devBox && devVal) {
+    if (devOtpCode) {
+      devVal.innerText = devOtpCode;
+      devBox.classList.remove('hidden');
+    } else {
+      devBox.classList.add('hidden');
+    }
+  }
+  if (inputEl) {
+    inputEl.value = '';
+    setTimeout(() => inputEl.focus(), 100);
+  }
+  document.getElementById('otp-verification-modal').classList.remove('hidden');
+}
+
+function closeOtpModal() {
+  document.getElementById('otp-verification-modal').classList.add('hidden');
+  pendingOtpFlow = null;
+}
+
+function completeAuthenticatedUserAccess(userRecord, purpose) {
+  const normalizedEmail = userRecord.email.toLowerCase();
   const users = loadLocalUsers();
-  const normalizedEmail = email.toLowerCase();
   const idx = users.findIndex(u => u.email.toLowerCase() === normalizedEmail);
-  const newUser = { fullName, email, password, role };
   if (idx >= 0) {
-    users[idx] = newUser;
+    users[idx] = { ...users[idx], ...userRecord, isVerified: true, accountStatus: 'active' };
   } else {
-    users.push(newUser);
+    users.push({ ...userRecord, isVerified: true, accountStatus: 'active' });
   }
   saveLocalUsers(users);
 
-  try {
-    await fetch('/api/auth.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        mode: 'signup',
-        full_name: fullName,
-        email: email,
-        password: password,
-        role: role
-      })
-    });
-  } catch (err) {}
+  const role = userRecord.role === 'student' ? 'student' : 'prof';
+  const studentNo = userRecord.studentNo || (role === 'student' ? inferStudentNoFromEmail(normalizedEmail) : '');
 
-  e.target.reset();
-  setSignupRole('prof');
+  setActiveSessionUser({
+    fullName: userRecord.fullName,
+    email: userRecord.email,
+    role: role,
+    studentNo: studentNo
+  });
 
   if (role === 'student') {
-    setActiveSessionUser({ fullName, email, role: 'student' });
     const profiles = loadStudentPortalProfiles();
     if (!profiles[normalizedEmail]) {
-      profiles[normalizedEmail] = { fullName, studentNo: '', course: 'BSIT', blockCode: '' };
+      profiles[normalizedEmail] = {
+        fullName: userRecord.fullName,
+        studentNo: studentNo,
+        course: 'BSIT',
+        blockCode: ''
+      };
       saveStudentPortalProfiles(profiles);
     }
     switchScreen('student-portal');
     return;
   }
 
-  document.getElementById('login-email').value = email;
-  document.getElementById('login-password').value = '';
-  alert(`Account created for ${fullName}! Please Sign In using your email and password.`);
-  switchScreen('login');
+  reloadProfScopedState();
+  switchScreen('dashboard');
 }
 
-async function handleLogin(e) {
+async function handleSignUp(e) {
   e.preventDefault();
-  const email = document.getElementById('login-email').value.trim();
-  const password = document.getElementById('login-password').value;
-  if (!email || !password) return;
+  const fullName = document.getElementById('signup-name').value.trim();
+  const email = document.getElementById('signup-email').value.trim().toLowerCase();
+  const password = document.getElementById('signup-password').value;
+  const roleInput = document.getElementById('signup-role');
+  const role = (roleInput && roleInput.value === 'student') ? 'student' : 'prof';
+  if (!fullName || !email || !password) return;
 
-  const normalizedEmail = email.toLowerCase();
-  const users = loadLocalUsers();
-  const foundLocal = users.find(u => u.email.toLowerCase() === normalizedEmail);
-  if (foundLocal) {
-    if (foundLocal.password !== password) {
-      alert('Incorrect password for this account.');
-      return;
-    }
-    const role = foundLocal.role === 'student' ? 'student' : 'prof';
-    setActiveSessionUser({ fullName: foundLocal.fullName, email: foundLocal.email, role });
-    if (role === 'prof') {
-      reloadProfScopedState();
-    }
-    try {
-      await fetch('/api/auth.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'login',
-          email: foundLocal.email,
-          password: password,
-          role: role
-        })
-      });
-    } catch (err) {}
-    switchScreen(role === 'student' ? 'student-portal' : 'dashboard');
+  if (!isValidRtuEmail(email)) {
+    alert('Only official RTU email accounts (@rtu.edu.ph) can sign up (e.g., 2024-113675@rtu.edu.ph).');
     return;
   }
 
-  let backendUser = null;
-  let backendChecked = false;
+  const users = loadLocalUsers();
+  const existingLocal = users.find(u => u.email.toLowerCase() === email);
+  if (existingLocal && (existingLocal.accountStatus === 'expired' || existingLocal.expired === true)) {
+    alert('This RTU account is expired. Expired RTU accounts cannot sign up or log in.');
+    return;
+  }
+
+  const fallbackCode = String(Math.floor(100000 + Math.random() * 900000));
+  let serverCode = fallbackCode;
+
   try {
     const res = await fetch('/api/auth.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        mode: 'login',
+        mode: 'request_signup_otp',
+        full_name: fullName,
+        email: email,
+        password: password,
+        role: role
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert((data && (data.detail || data.message)) || 'Unable to verify RTU email.');
+      return;
+    }
+    serverCode = data.dev_otp || '';
+  } catch (err) {}
+
+  openOtpVerificationModal({
+    purpose: 'signup',
+    fullName,
+    email,
+    password,
+    role,
+    expectedCode: serverCode || fallbackCode
+  }, serverCode);
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
+  const password = document.getElementById('login-password').value;
+  if (!email || !password) return;
+
+  if (!isValidRtuEmail(email)) {
+    alert('Only official RTU email accounts (@rtu.edu.ph) are allowed to sign in.');
+    return;
+  }
+
+  const users = loadLocalUsers();
+  const foundLocal = users.find(u => u.email.toLowerCase() === email);
+  if (foundLocal) {
+    if (foundLocal.accountStatus === 'expired' || foundLocal.expired === true) {
+      alert('Your RTU account has expired. Expired RTU accounts cannot log in.');
+      return;
+    }
+    if (foundLocal.password !== password) {
+      alert('Incorrect password for this RTU account.');
+      return;
+    }
+  }
+
+  const fallbackCode = String(Math.floor(100000 + Math.random() * 900000));
+  let serverCode = fallbackCode;
+  let backendVerified = false;
+
+  try {
+    const res = await fetch('/api/auth.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'request_login_otp',
         email: email,
         password: password
       })
     });
     const data = await res.json();
-    backendChecked = true;
-    if (res.ok && data && data.ok && data.user && data.user.email) {
-      backendUser = {
-        fullName: (data.user.full_name || data.user.fullName || inferDisplayNameFromEmail(email)).trim(),
-        email: data.user.email,
-        password: password,
-        role: data.user.role === 'student' ? 'student' : 'prof'
-      };
-    } else {
-      alert((data && (data.detail || data.message)) || 'Invalid email or password.');
+    backendVerified = true;
+    if (!res.ok) {
+      alert((data && (data.detail || data.message)) || 'Invalid RTU email or password.');
       return;
     }
+    serverCode = data.dev_otp || '';
   } catch (err) {}
 
-  if (backendUser) {
-    users.push(backendUser);
-    saveLocalUsers(users);
-    setActiveSessionUser({ fullName: backendUser.fullName, email: backendUser.email, role: backendUser.role });
-    if (backendUser.role === 'prof') {
-      reloadProfScopedState();
-    }
-    switchScreen(backendUser.role === 'student' ? 'student-portal' : 'dashboard');
+  if (!backendVerified && !foundLocal) {
+    alert('No RTU account found with that email. Please Sign Up first using your @rtu.edu.ph email.');
     return;
   }
 
+  openOtpVerificationModal({
+    purpose: 'login',
+    fullName: foundLocal ? foundLocal.fullName : inferDisplayNameFromEmail(email),
+    email: email,
+    password: password,
+    role: foundLocal ? foundLocal.role : (inferStudentNoFromEmail(email) ? 'student' : 'prof'),
+    expectedCode: serverCode || fallbackCode
+  }, serverCode);
+}
+
+async function resendPendingOtp() {
+  if (!pendingOtpFlow) return;
+  const flow = pendingOtpFlow;
+  const fallbackCode = String(Math.floor(100000 + Math.random() * 900000));
+  let serverCode = fallbackCode;
+
+  try {
+    const res = await fetch('/api/auth.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: flow.purpose === 'signup' ? 'request_signup_otp' : 'request_login_otp',
+        full_name: flow.fullName,
+        email: flow.email,
+        password: flow.password,
+        role: flow.role
+      })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      serverCode = data.dev_otp || '';
+    }
+  } catch (err) {}
+
+  openOtpVerificationModal({
+    ...flow,
+    expectedCode: serverCode || fallbackCode
+  }, serverCode);
+}
+
+async function handleVerifyOtpSubmit(e) {
+  e.preventDefault();
+  if (!pendingOtpFlow) return;
+  const enteredCode = document.getElementById('otp-code-input').value.trim();
+  if (!enteredCode) return;
+
+  const flow = pendingOtpFlow;
+  let verifiedUser = null;
+  let backendChecked = false;
+
+  try {
+    const res = await fetch('/api/auth.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: flow.purpose === 'signup' ? 'verify_signup_otp' : 'verify_login_otp',
+        full_name: flow.fullName,
+        email: flow.email,
+        password: flow.password,
+        role: flow.role,
+        otp_code: enteredCode
+      })
+    });
+    const data = await res.json();
+    backendChecked = true;
+    if (!res.ok) {
+      alert((data && (data.detail || data.message)) || 'Invalid verification code.');
+      return;
+    }
+    if (data && data.ok && data.user) {
+      verifiedUser = {
+        fullName: data.user.full_name || flow.fullName,
+        email: data.user.email || flow.email,
+        password: flow.password,
+        role: data.user.role || flow.role,
+        studentNo: data.user.student_no || inferStudentNoFromEmail(flow.email)
+      };
+    }
+  } catch (err) {}
+
   if (!backendChecked) {
-    alert('No account found with that email in this browser. Please Sign Up first so your name and account are saved.');
+    if (enteredCode !== flow.expectedCode) {
+      alert('Incorrect 6-digit verification code. Please check the code and try again.');
+      return;
+    }
+    verifiedUser = {
+      fullName: flow.fullName,
+      email: flow.email,
+      password: flow.password,
+      role: flow.role,
+      studentNo: inferStudentNoFromEmail(flow.email)
+    };
+  }
+
+  closeOtpModal();
+  if (verifiedUser) {
+    completeAuthenticatedUserAccess(verifiedUser, flow.purpose);
   }
 }
 
@@ -2975,6 +3560,7 @@ async function stopQrScanner() {
 
 async function persistCheckInToBackend(student, statusVal) {
   const blk = normalizeBlockName(student.block || activeBlock);
+  const sessionUser = getActiveSessionUser();
   try {
     await fetch('/api/save_checkin.php', {
       method: 'POST',
@@ -2987,6 +3573,7 @@ async function persistCheckInToBackend(student, statusVal) {
         course: student.course || 'BSIT',
         block_code: blk,
         prof_email: getCurrentProfScopeKey(),
+        prof_name: sessionUser && sessionUser.fullName ? sessionUser.fullName : '',
         auto_create: true
       })
     });
@@ -3065,8 +3652,8 @@ function extractTargetDateFromQuery(q) {
   }
 
   const monthNames = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
-  const dmy = q.match(new RegExp(`\b(\d{1,2})\s+(${monthNames})(?:\s+(\d{2,4}))?\b`, 'i'));
-  const mdy = q.match(new RegExp(`\b(${monthNames})\s+(\d{1,2})(?:,?\s+(\d{2,4}))?\b`, 'i'));
+  const dmy = q.match(new RegExp(`\\b(\\d{1,2})\\s+(${monthNames})(?:\\s+(\\d{2,4}))?\\b`, 'i'));
+  const mdy = q.match(new RegExp(`\\b(${monthNames})\\s+(\\d{1,2})(?:,?\\s+(\\d{2,4}))?\\b`, 'i'));
 
   const monthMap = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
   let day = null, monIdx = null, yr = now.getFullYear();
@@ -3127,32 +3714,41 @@ function buildQuickQueryReply(promptText) {
   const q = promptText.trim();
   const lower = q.toLowerCase();
 
-  // 1. Help / Capabilities
+  // System Overview / Defense Questions about the System
+  if (/\b(about|system|how does this work|what is this|purpose|features|stack|database|supabase|rtu|otp|authentication|student portal|security)\b/.test(lower) && !/\b(present|late|absent|who|summary|rate)\b/.test(lower)) {
+    if (/\b(otp|email|verification|auth|login|sign ?up|rtu)\b/.test(lower)) {
+      return `Only valid, non-expired RTU email accounts (@rtu.edu.ph, such as 2024-113675@rtu.edu.ph) can register or log in. Every Sign Up and Sign In requires a 6-digit Email OTP verification code, and expired RTU accounts are blocked.`;
+    }
+    if (/\b(student|portal|my attendance|role|access)\b/.test(lower)) {
+      return `Students have role-isolated access: they can generate and download their personal Student QR Pass and view only their own class attendance records under 'My Attendance', with no access to professor dashboards or other students' data.`;
+    }
+    if (/\b(database|supabase|table|backend|architecture|tech)\b/.test(lower)) {
+      return `The system runs on a FastAPI Python backend connected to Supabase PostgreSQL (tables: rtu_users, professors, email_otps, students, and attendance) with Asia/Manila (UTC+8) timezone synchronization.`;
+    }
+    return `This is the RTU Centralized Room-Based Attendance System via QR Code Student ID Verification with Natural Language Processing (Quick Query). Professors manage block sessions, scan QR IDs (Present within 15 mins of Start Session, Late after 15 mins), export CSV reports, and query records via QQ, while students access their QR pass and personal attendance records.`;
+  }
+
   if (/\b(help|what can you do|commands|how do you work)\b/.test(lower)) {
-    return `You can ask me direct questions like: "Who's present today?", "Who's absent in ICS-01-502P?", "Is Rouel Dimagiba present?", "How many are late?", "Who arrived first?", or "Attendance summary today".`;
+    return `You can ask me direct questions like: "Who's present today?", "Who's absent in ICS-01-502P?", "Is Rouel Dimagiba present?", "How many are late?", "Who arrived first?", "Attendance summary today", or ask how the RTU system and OTP authentication work.`;
   }
 
-  // 2. Late Policy / Grace Period
   if (/\b(late policy|grace period|15 min|how is late|session rule)\b/.test(lower)) {
-    return `Students who scan within 15 minutes after Start Session are marked Present; scans after 15 minutes are marked Late.`;
+    return `Students who scan within 15 minutes after Start Session are marked Present; scans after 15 minutes are marked Late. Clicking End Session marks any remaining unscanned students in that block as Absent.`;
   }
 
-  // 3. Scope Guard
   const outOfScopeMatch = /\b(weather|forecast|recipe|cook|movie|song|lyrics|joke|president|news|sports|basketball|nba|math|solve|equation|capital of|history of|physics|chemistry|translate)\b/.test(lower);
-  const hasSystemTerm = /\b(attendance|present|late|absent|block|student|id|qr|scan|check.?in|session|report|calendar|date|time|today|yesterday|rate|percent|summary|qq|quick query)\b/.test(lower);
+  const hasSystemTerm = /\b(attendance|present|late|absent|block|student|id|qr|scan|check.?in|session|report|calendar|date|time|today|yesterday|rate|percent|summary|qq|quick query|system|rtu|otp|database|supabase)\b/.test(lower);
   if (outOfScopeMatch && !hasSystemTerm) {
-    return `I can only answer questions about attendance records, blocks, student check-ins, and class sessions.`;
+    return `I can only answer questions about attendance records, blocks, student check-ins, class sessions, and how this RTU attendance system works.`;
   }
 
-  // 4. Date & Time Queries
   if (/\b(what date|date today|what day is it|today'?s date)\b/.test(lower)) {
     return `Today is ${getDetectedFullDateText()} (${getDetectedDateLabel()}).`;
   }
   if (/\b(what time|current time|time now|clock)\b/.test(lower)) {
-    return `The current time is ${formatCurrentLocalTime()}.`;
+    return `The current time is ${formatCurrentLocalTime()} (Asia/Manila).`;
   }
 
-  // 5. Resolve Target Block
   const availableBlocks = getUniqueBlocks();
   const askAllBlocks = /\b(all blocks|every block|overall|entire school|across blocks)\b/.test(lower);
   let targetBlock = askAllBlocks ? '' : activeBlock;
@@ -3168,15 +3764,13 @@ function buildQuickQueryReply(promptText) {
     targetBlock = blockRegexMatch[1].toUpperCase();
   }
 
-  // List blocks command
-  if (/\b(list of blocks|all blocks|what blocks|which blocks|recorded blocks|show blocks)\b/.test(lower) && !/\b(present|late|absent|rate|summary|students)\b/.test(lower)) {
+  if (/\b(list of blocks|all blocks|what blocks|which blocks|recorded blocks|show blocks|how many blocks)\b/.test(lower) && !/\b(present|late|absent|rate|summary|students)\b/.test(lower)) {
     if (!availableBlocks.length) {
       return `No blocks are recorded yet. Click Start Session or scan a student QR code first.`;
     }
-    return `Your recorded blocks are ${formatNaturalNames(availableBlocks)}.`;
+    return `You have ${availableBlocks.length} recorded block(s): ${formatNaturalNames(availableBlocks)}.`;
   }
 
-  // 6. Resolve Date Scope
   const dateFilter = extractTargetDateFromQuery(q);
   const todayKey = getIsoDateKey();
   const isHistoricalQuery = dateFilter && dateFilter.dateKey !== todayKey;
@@ -3198,7 +3792,6 @@ function buildQuickQueryReply(promptText) {
 
   const inBlockPhrase = `${targetBlock ? ` in Block ${targetBlock}` : ''}${targetCourse ? ` (${targetCourse})` : ''}`;
 
-  // 7. Specific Student Lookup
   const searchPool = dataset.length ? dataset : (isHistoricalQuery ? attendanceHistory.filter(h => h.dateKey === dateFilter.dateKey) : studentsData);
   const matchedStudents = findMatchingStudents(q, searchPool);
 
@@ -3206,17 +3799,14 @@ function buildQuickQueryReply(promptText) {
     if (matchedStudents.length === 1) {
       const s = matchedStudents[0];
       const stWord = String(s.status || 'Absent').toLowerCase();
-      const timeClause = (s.timeIn && s.timeIn !== '--:--')
-        ? ` at ${s.timeIn}`
-        : '';
+      const timeClause = (s.timeIn && s.timeIn !== '--:--') ? ` at ${s.timeIn}` : '';
       const blkClause = s.block ? ` in Block ${normalizeBlockName(s.block)}` : '';
-      return `${s.name} is ${stWord} ${whenPhrase}${timeClause}${blkClause}.`;
+      return `${s.name} (${s.id}) is ${stWord} ${whenPhrase}${timeClause}${blkClause}.`;
     }
     const parts = matchedStudents.map(s => `${s.name} is ${String(s.status || 'Absent').toLowerCase()}`);
     return `${formatNaturalNames(parts)} ${whenPhrase}.`;
   }
 
-  // 8. Session Status Query
   if (/\b(session|started|ended|active)\b/.test(lower) && targetBlock) {
     const meta = getBlockSession(targetBlock);
     if (!meta) {
@@ -3232,7 +3822,6 @@ function buildQuickQueryReply(promptText) {
     return `No attendance records were found${inBlockPhrase} ${whenPhrase}.`;
   }
 
-  // 9. Time Analytics
   if (/\b(earliest|first to arrive|first student|first check|arrived first)\b/.test(lower)) {
     const timed = dataset
       .map(s => ({ s, mins: parseTimeToMinutes(s.timeIn) }))
@@ -3262,7 +3851,6 @@ function buildQuickQueryReply(promptText) {
     return `Students with absences${inBlockPhrase}: ${formatNaturalNames(items)}.`;
   }
 
-  // 10. Direct Natural Answers for Present / Late / Absent
   const presentNames = dataset.filter(s => s.status === 'Present').map(s => s.name);
   const lateNames = dataset.filter(s => s.status === 'Late').map(s => s.name);
   const absentNames = dataset.filter(s => s.status === 'Absent').map(s => s.name);
@@ -3287,13 +3875,11 @@ function buildQuickQueryReply(promptText) {
     return `${formatNaturalNames(presentNames)} ${verb} present${inBlockPhrase} ${whenPhrase}.`;
   }
 
-  // 11. Full Roster List
   if (/\b(list|roster|all students|who are the students|show students|everyone)\b/.test(lower)) {
     const allNames = dataset.map(s => s.name);
     return `There are ${total} student(s)${inBlockPhrase}: ${formatNaturalNames(allNames)}.`;
   }
 
-  // 12. Summary / Rate / Counts
   if (/\b(summary|report|rate|percent|percentage|how many|count|status|overview|attendance|total)\b/.test(lower)) {
     const pText = presentNames.length ? formatNaturalNames(presentNames) : 'none';
     const lText = lateNames.length ? formatNaturalNames(lateNames) : 'none';
@@ -3301,7 +3887,7 @@ function buildQuickQueryReply(promptText) {
     return `Attendance${inBlockPhrase} ${whenPhrase} is at ${rate} (${total} total) — Present (${presentNames.length}): ${pText}; Late (${lateNames.length}): ${lText}; Absent (${absentNames.length}): ${aText}.`;
   }
 
-  return `Try asking QQ: "Who's present today?", "Who's absent in ${targetBlock || 'ICS-01-502P'}?", "Is [Student Name] present?", or "Summary today".`;
+  return `Try asking QQ: "Who's present today?", "Who's absent in ${targetBlock || 'ICS-01-502P'}?", "Is [Student Name] present?", "Summary today", or "How does this system work?".`;
 }
 
 async function executeAiPrompt(promptText) {
@@ -3407,7 +3993,7 @@ document.addEventListener('click', () => {
   closeReportCalendarPopover();
 });
 
-// Initial Load
+// Initial Load — starts on Intro Page if no active session
 const initialSession = getActiveSessionUser();
 if (initialSession && initialSession.fullName) {
   document.getElementById('dashboard-prof-name').innerText = initialSession.fullName;
@@ -3427,7 +4013,7 @@ if (initialSession && initialSession.role === 'student') {
   syncScannedStudentCard(false);
   syncFromSupabaseBackend();
 } else {
-  switchScreen('signup');
+  switchScreen('intro');
 }
 </script>
 </body>

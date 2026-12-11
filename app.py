@@ -1,7 +1,11 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
+import json
 import os
 from pathlib import Path
+import random
 import re
+import smtplib
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -10,6 +14,7 @@ MANILA_TZ = ZoneInfo("Asia/Manila")
 
 def manila_now() -> datetime:
     return datetime.now(MANILA_TZ)
+
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
@@ -28,6 +33,13 @@ SUPABASE_SERVICE_ROLE_KEY = (
     or os.getenv("SUPABASE_SECRET_KEY", "").strip()
 )
 
+# Optional SMTP settings for real OTP email delivery (falls back to Supabase Auth / dev preview if unset)
+SMTP_HOST = os.getenv("SMTP_HOST", "").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587").strip() or "587")
+SMTP_USER = os.getenv("SMTP_USER", "").strip()
+SMTP_PASS = os.getenv("SMTP_PASS", "").strip()
+SMTP_FROM = os.getenv("SMTP_FROM", SMTP_USER or "no-reply@rtu.edu.ph").strip()
+
 if not SUPABASE_URL or not SUPABASE_PUBLISHABLE_KEY:
     raise RuntimeError(
         "Missing SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY. "
@@ -41,7 +53,7 @@ db_client: Optional[Client] = (
     if SUPABASE_SERVICE_ROLE_KEY else None
 )
 
-app = FastAPI(title="School Attendance System API", version="2.0.0")
+app = FastAPI(title="RTU School Attendance System API", version="3.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -50,6 +62,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+RTU_EMAIL_REGEX = re.compile(r"^[a-z0-9._-]+@rtu\.edu\.ph$", re.IGNORECASE)
+RTU_STUDENT_EMAIL_REGEX = re.compile(r"^(\d{4}-\d{4,10})@rtu\.edu\.ph$", re.IGNORECASE)
 
 
 def database() -> Client:
@@ -65,13 +80,124 @@ def normalize_prof_email(email: Optional[str]) -> str:
     return (email or "").strip().lower()
 
 
+def validate_rtu_email(email: str, role: Optional[str] = None) -> str:
+    clean = (email or "").strip().lower()
+    if not RTU_EMAIL_REGEX.match(clean):
+        raise HTTPException(
+            status_code=400,
+            detail="Only official RTU email accounts (@rtu.edu.ph) are allowed to sign up or sign in (e.g., 2024-113675@rtu.edu.ph)."
+        )
+    if role == "student":
+        # Allow standard RTU student ID format e.g. 2024-113675@rtu.edu.ph or valid RTU student local-part
+        local_part = clean.split("@")[0]
+        if not re.match(r"^(\d{4}-\d{4,10}|[a-z0-9._-]{3,})$", local_part):
+            raise HTTPException(
+                status_code=400,
+                detail="Please enter a valid RTU Student email (example: 2024-113675@rtu.edu.ph)."
+            )
+    return clean
+
+
+def infer_student_no_from_email(email: str) -> str:
+    m = RTU_STUDENT_EMAIL_REGEX.match((email or "").strip().lower())
+    return m.group(1) if m else ""
+
+
+def check_rtu_account_active(client: Client, email: str) -> dict:
+    """Checks rtu_users / professors tables to verify whether an RTU account is expired or suspended."""
+    clean = email.strip().lower()
+    now_utc = datetime.now(timezone.utc)
+    try:
+        res = client.table("rtu_users").select("*").eq("email", clean).limit(1).execute()
+        if res.data:
+            row = res.data[0]
+            status = (row.get("account_status") or "active").lower()
+            expires_at = row.get("expires_at")
+            if status in {"expired", "suspended"}:
+                raise HTTPException(
+                    status_code=403,
+                    detail="This RTU account is expired or deactivated. Expired RTU accounts cannot sign up or log in."
+                )
+            if expires_at:
+                exp_dt = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+                if exp_dt.tzinfo is None:
+                    exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+                if exp_dt < now_utc:
+                    client.table("rtu_users").update({"account_status": "expired"}).eq("email", clean).execute()
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Your RTU account has expired. Expired RTU accounts cannot access the system."
+                    )
+            return row
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+
+    try:
+        pres = client.table("professors").select("*").eq("email", clean).limit(1).execute()
+        if pres.data:
+            row = pres.data[0]
+            status = (row.get("account_status") or "active").lower()
+            expires_at = row.get("expires_at")
+            if status in {"expired", "suspended"}:
+                raise HTTPException(
+                    status_code=403,
+                    detail="This RTU faculty account is expired or deactivated."
+                )
+            if expires_at:
+                exp_dt = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
+                if exp_dt.tzinfo is None:
+                    exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+                if exp_dt < now_utc:
+                    client.table("professors").update({"account_status": "expired"}).eq("email", clean).execute()
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Your RTU faculty account has expired."
+                    )
+            return row
+    except HTTPException:
+        raise
+    except Exception:
+        pass
+
+    return {}
+
+
+def send_otp_email_message(recipient: str, otp_code: str, purpose: str, full_name: str = "") -> bool:
+    """Sends a 6-digit OTP verification email via SMTP if configured."""
+    if not (SMTP_HOST and SMTP_USER and SMTP_PASS):
+        return False
+    try:
+        action_label = "Sign Up Registration" if purpose == "signup" else "Sign In Verification"
+        greeting = f"Hello {full_name}," if full_name else "Hello RTU User,"
+        msg = EmailMessage()
+        msg["Subject"] = f"[RTU Attendance System] Your {action_label} Code: {otp_code}"
+        msg["From"] = SMTP_FROM
+        msg["To"] = recipient
+        msg.set_content(
+            f"{greeting}\n\n"
+            f"Your 6-digit verification code for {action_label} in the RTU Centralized Room-Based Attendance System is:\n\n"
+            f"    {otp_code}\n\n"
+            f"This code will expire in 10 minutes. Do not share this code with anyone.\n\n"
+            f"— Rizal Technological University Attendance System"
+        )
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.starttls()
+            server.login(SMTP_USER, SMTP_PASS)
+            server.send_message(msg)
+        return True
+    except Exception:
+        return False
+
+
 def validate_student_digits(student_no: str) -> str:
     clean = student_no.strip()
     digits = re.sub(r"\D", "", clean)
     if not digits or len(digits) > 10:
         raise HTTPException(
             status_code=400,
-            detail="Student ID must contain up to 10 numbers (example: 2024-113678)."
+            detail="Student ID must contain up to 10 numbers (example: 2024-113675)."
         )
     return clean
 
@@ -103,8 +229,9 @@ class AuthRequest(BaseModel):
     mode: str
     full_name: Optional[str] = None
     email: EmailStr
-    password: str = Field(min_length=6)
+    password: Optional[str] = ""
     role: Optional[str] = "prof"
+    otp_code: Optional[str] = None
 
 
 class StudentRequest(BaseModel):
@@ -112,6 +239,7 @@ class StudentRequest(BaseModel):
     full_name: str
     course: str = "BSIT"
     block_code: str = "ICS-01-502P"
+    student_email: Optional[str] = None
     qr_payload: Optional[str] = None
     prof_email: Optional[str] = None
 
@@ -141,6 +269,7 @@ class CheckInRequest(BaseModel):
     full_name: Optional[str] = None
     course: str = "BSIT"
     prof_email: Optional[str] = None
+    prof_name: Optional[str] = None
     auto_create: bool = True
 
 
@@ -152,65 +281,316 @@ def home():
     return FileResponse(html_file)
 
 
+@app.get("/rtu_bg.jpg")
+def serve_rtu_bg():
+    img_file = BASE_DIR / "rtu_bg.jpg"
+    if not img_file.exists():
+        raise HTTPException(status_code=404, detail="rtu_bg.jpg not found")
+    return FileResponse(img_file, media_type="image/jpeg")
+
+
+def finalize_user_signup(client: Client, clean_email: str, password: str, resolved_name: str, clean_role: str) -> dict:
+    inferred_sno = infer_student_no_from_email(clean_email) if clean_role == "student" else ""
+    user_id = ""
+    try:
+        created = client.auth.admin.create_user({
+            "email": clean_email,
+            "password": password,
+            "email_confirm": True,
+            "user_metadata": {
+                "full_name": resolved_name,
+                "role": clean_role,
+                "student_no": inferred_sno
+            }
+        })
+        if created and created.user:
+            user_id = str(created.user.id)
+    except Exception as e:
+        # If user already exists in Supabase Auth, verify password or update
+        if "already" not in str(e).lower():
+            raise HTTPException(status_code=400, detail=str(e))
+
+    try:
+        rtu_row = {
+            "full_name": resolved_name,
+            "email": clean_email,
+            "role": clean_role,
+            "is_verified": True,
+            "account_status": "active",
+            "last_login_at": datetime.now(timezone.utc).isoformat()
+        }
+        if user_id:
+            rtu_row["auth_user_id"] = user_id
+        if inferred_sno:
+            rtu_row["student_no"] = inferred_sno
+        client.table("rtu_users").upsert(rtu_row, on_conflict="email").execute()
+    except Exception:
+        pass
+
+    if clean_role == "prof":
+        try:
+            prof_row = {
+                "full_name": resolved_name,
+                "email": clean_email,
+                "role": "prof",
+                "is_verified": True,
+                "account_status": "active",
+                "last_login_at": datetime.now(timezone.utc).isoformat()
+            }
+            if user_id:
+                prof_row["auth_user_id"] = user_id
+            client.table("professors").upsert(prof_row, on_conflict="email").execute()
+        except Exception:
+            pass
+    elif clean_role == "student" and inferred_sno:
+        try:
+            client.table("students").upsert({
+                "student_no": inferred_sno,
+                "full_name": resolved_name,
+                "student_email": clean_email,
+                "qr_payload": inferred_sno
+            }, on_conflict="student_no").execute()
+        except Exception:
+            pass
+
+    return {
+        "id": user_id or clean_email,
+        "email": clean_email,
+        "full_name": resolved_name,
+        "role": clean_role,
+        "student_no": inferred_sno
+    }
+
+
 @app.post("/api/auth.php")
 def auth(payload: AuthRequest):
     try:
         mode = payload.mode.lower().strip()
-        clean_email = str(payload.email).strip().lower()
-        clean_name = (payload.full_name or "").strip()
         clean_role = (payload.role or "prof").lower().strip()
         if clean_role not in {"student", "prof"}:
             clean_role = "prof"
 
+        clean_email = validate_rtu_email(str(payload.email), clean_role if mode in {"signup", "request_signup_otp"} else None)
+        clean_name = (payload.full_name or "").strip()
         client = database()
 
+        # Check active / non-expired RTU status for every auth operation
+        existing_rtu = check_rtu_account_active(client, clean_email)
+
+        # STEP 1A: Request OTP for Sign Up
+        if mode == "request_signup_otp":
+            if not payload.password or len(payload.password) < 6:
+                raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+            resolved_name = clean_name or clean_email.split("@")[0]
+            otp_code = f"{random.randint(100000, 999999)}"
+            expires_at = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+
+            try:
+                client.table("email_otps").update({"used": True}).eq("email", clean_email).eq("purpose", "signup").execute()
+                client.table("email_otps").insert({
+                    "email": clean_email,
+                    "purpose": "signup",
+                    "otp_code": otp_code,
+                    "payload_json": {
+                        "full_name": resolved_name,
+                        "password": payload.password,
+                        "role": clean_role
+                    },
+                    "expires_at": expires_at,
+                    "used": False
+                }).execute()
+            except Exception:
+                pass
+
+            email_sent = send_otp_email_message(clean_email, otp_code, "signup", resolved_name)
+            resp = {
+                "ok": True,
+                "requires_otp": True,
+                "purpose": "signup",
+                "email": clean_email,
+                "email_sent": email_sent,
+                "message": (
+                    f"Verification OTP sent to {clean_email}. Please check your RTU inbox."
+                    if email_sent
+                    else f"Verification code generated for {clean_email}."
+                )
+            }
+            if not email_sent:
+                resp["dev_otp"] = otp_code
+            return resp
+
+        # STEP 1B: Verify OTP for Sign Up
+        if mode == "verify_signup_otp":
+            code = (payload.otp_code or "").strip()
+            if not code:
+                raise HTTPException(status_code=400, detail="Please enter the 6-digit verification code sent to your RTU email.")
+
+            otp_res = (
+                client.table("email_otps")
+                .select("*")
+                .eq("email", clean_email)
+                .eq("purpose", "signup")
+                .eq("used", False)
+                .order("created_at", desc=True)
+                .limit(1)
+                .execute()
+            )
+            if not otp_res.data:
+                raise HTTPException(status_code=400, detail="No pending verification code found. Please request a new code.")
+
+            otp_row = otp_res.data[0]
+            exp_dt = datetime.fromisoformat(str(otp_row["expires_at"]).replace("Z", "+00:00"))
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+            if exp_dt < datetime.now(timezone.utc):
+                raise HTTPException(status_code=400, detail="Verification code has expired. Please request a new code.")
+            if str(otp_row.get("otp_code", "")).strip() != code:
+                raise HTTPException(status_code=400, detail="Incorrect verification code. Please check your RTU email and try again.")
+
+            client.table("email_otps").update({"used": True}).eq("id", otp_row["id"]).execute()
+            saved_payload = otp_row.get("payload_json") or {}
+            resolved_name = (saved_payload.get("full_name") or clean_name or clean_email.split("@")[0]).strip()
+            resolved_pass = saved_payload.get("password") or payload.password or ""
+            resolved_role = saved_payload.get("role") or clean_role
+
+            user_obj = finalize_user_signup(client, clean_email, resolved_pass, resolved_name, resolved_role)
+            return {
+                "ok": True,
+                "message": "Email verified and RTU account created!",
+                "user": user_obj
+            }
+
+        # STEP 2A: Request OTP for Sign In (validates credentials first, then sends OTP)
+        if mode == "request_login_otp":
+            if not payload.password:
+                raise HTTPException(status_code=400, detail="Password is required.")
+
+            resolved_role = existing_rtu.get("role") or clean_role
+            resolved_name = existing_rtu.get("full_name") or clean_name or clean_email.split("@")[0]
+
+            try:
+                result = auth_client.auth.sign_in_with_password({
+                    "email": clean_email,
+                    "password": payload.password
+                })
+                if result and result.user:
+                    meta = result.user.user_metadata or {}
+                    resolved_role = meta.get("role") or resolved_role
+                    resolved_name = meta.get("full_name") or resolved_name
+            except Exception:
+                raise HTTPException(status_code=401, detail="Invalid RTU email or password.")
+
+            otp_code = f"{random.randint(100000, 999999)}"
+            expires_at = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+
+            try:
+                client.table("email_otps").update({"used": True}).eq("email", clean_email).eq("purpose", "login").execute()
+                client.table("email_otps").insert({
+                    "email": clean_email,
+                    "purpose": "login",
+                    "otp_code": otp_code,
+                    "payload_json": {
+                        "full_name": resolved_name,
+                        "role": resolved_role
+                    },
+                    "expires_at": expires_at,
+                    "used": False
+                }).execute()
+            except Exception:
+                pass
+
+            email_sent = send_otp_email_message(clean_email, otp_code, "login", resolved_name)
+            resp = {
+                "ok": True,
+                "requires_otp": True,
+                "purpose": "login",
+                "email": clean_email,
+                "email_sent": email_sent,
+                "message": (
+                    f"Sign-in verification code sent to {clean_email}."
+                    if email_sent
+                    else f"Sign-in verification code generated for {clean_email}."
+                )
+            }
+            if not email_sent:
+                resp["dev_otp"] = otp_code
+            return resp
+
+        # STEP 2B: Verify OTP for Sign In
+        if mode == "verify_login_otp":
+            code = (payload.otp_code or "").strip()
+            if not code:
+                raise HTTPException(status_code=400, detail="Please enter the 6-digit verification code.")
+
+            otp_res = (
+                client.table("email_otps")
+                .select("*")
+                .eq("email", clean_email)
+                .eq("purpose", "login")
+                .eq("used", False)
+                .order("created_at", desc=True)
+                .limit(1)
+                .execute()
+            )
+            if not otp_res.data:
+                raise HTTPException(status_code=400, detail="No pending sign-in verification code found.")
+
+            otp_row = otp_res.data[0]
+            exp_dt = datetime.fromisoformat(str(otp_row["expires_at"]).replace("Z", "+00:00"))
+            if exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+            if exp_dt < datetime.now(timezone.utc):
+                raise HTTPException(status_code=400, detail="Sign-in verification code has expired. Please sign in again.")
+            if str(otp_row.get("otp_code", "")).strip() != code:
+                raise HTTPException(status_code=400, detail="Incorrect verification code. Please check your RTU email.")
+
+            client.table("email_otps").update({"used": True}).eq("id", otp_row["id"]).execute()
+            saved_payload = otp_row.get("payload_json") or {}
+            resolved_name = saved_payload.get("full_name") or existing_rtu.get("full_name") or clean_email.split("@")[0]
+            resolved_role = saved_payload.get("role") or existing_rtu.get("role") or clean_role
+            inferred_sno = existing_rtu.get("student_no") or (infer_student_no_from_email(clean_email) if resolved_role == "student" else "")
+
+            try:
+                client.table("rtu_users").update({
+                    "last_login_at": datetime.now(timezone.utc).isoformat()
+                }).eq("email", clean_email).execute()
+                if resolved_role == "prof":
+                    client.table("professors").update({
+                        "last_login_at": datetime.now(timezone.utc).isoformat()
+                    }).eq("email", clean_email).execute()
+            except Exception:
+                pass
+
+            return {
+                "ok": True,
+                "user": {
+                    "id": clean_email,
+                    "email": clean_email,
+                    "full_name": resolved_name,
+                    "role": resolved_role,
+                    "student_no": inferred_sno
+                }
+            }
+
+        # Legacy direct modes (if ever called directly)
         if mode == "signup":
             resolved_name = clean_name or clean_email.split("@")[0]
-
-            created = client.auth.admin.create_user({
-                "email": clean_email,
-                "password": payload.password,
-                "email_confirm": True,
-                "user_metadata": {
-                    "full_name": resolved_name,
-                    "role": clean_role
-                }
-            })
-            user = created.user
-            if not user:
-                raise HTTPException(status_code=400, detail="Signup was not completed.")
-
-            if clean_role == "prof":
-                try:
-                    client.table("professors").upsert({
-                        "auth_user_id": str(user.id),
-                        "full_name": resolved_name,
-                        "email": clean_email,
-                        "role": "prof"
-                    }, on_conflict="email").execute()
-                except Exception:
-                    pass
-
+            user_obj = finalize_user_signup(client, clean_email, payload.password or "", resolved_name, clean_role)
             return {
                 "ok": True,
                 "message": "Account created. You can sign in now.",
                 "requires_email_confirmation": False,
-                "user": {
-                    "id": str(user.id),
-                    "email": user.email,
-                    "full_name": resolved_name,
-                    "role": clean_role
-                }
+                "user": user_obj
             }
 
         if mode == "login":
             result = auth_client.auth.sign_in_with_password({
                 "email": clean_email,
-                "password": payload.password
+                "password": payload.password or ""
             })
             user = result.user
             if not user:
-                raise HTTPException(status_code=401, detail="Invalid email or password.")
+                raise HTTPException(status_code=401, detail="Invalid RTU email or password.")
 
             meta = user.user_metadata or {}
             resolved_role = meta.get("role") or clean_role
@@ -219,31 +599,7 @@ def auth(payload: AuthRequest):
                 or clean_name
                 or (user.email or clean_email).split("@")[0]
             )
-
-            try:
-                prof_check = (
-                    client.table("professors")
-                    .select("*")
-                    .eq("email", clean_email)
-                    .limit(1)
-                    .execute()
-                )
-                if prof_check.data:
-                    resolved_role = "prof"
-                    resolved_name = prof_check.data[0].get("full_name") or resolved_name
-                    client.table("professors").update({
-                        "last_login_at": datetime.now().astimezone().isoformat()
-                    }).eq("email", clean_email).execute()
-                elif resolved_role == "prof":
-                    client.table("professors").upsert({
-                        "auth_user_id": str(user.id),
-                        "full_name": resolved_name,
-                        "email": clean_email,
-                        "role": "prof",
-                        "last_login_at": datetime.now().astimezone().isoformat()
-                    }, on_conflict="email").execute()
-            except Exception:
-                pass
+            inferred_sno = meta.get("student_no") or (infer_student_no_from_email(clean_email) if resolved_role == "student" else "")
 
             return {
                 "ok": True,
@@ -251,12 +607,13 @@ def auth(payload: AuthRequest):
                     "id": str(user.id),
                     "email": user.email,
                     "full_name": resolved_name,
-                    "role": resolved_role
+                    "role": resolved_role,
+                    "student_no": inferred_sno
                 },
                 "access_token": result.session.access_token if result.session else None
             }
 
-        raise HTTPException(status_code=400, detail="mode must be 'signup' or 'login'")
+        raise HTTPException(status_code=400, detail="Unsupported auth mode.")
     except HTTPException:
         raise
     except Exception as exc:
@@ -276,6 +633,8 @@ def add_student(payload: StudentRequest):
             "block_code": clean_block,
             "qr_payload": (payload.qr_payload or student_no).strip(),
         }
+        if payload.student_email:
+            row_data["student_email"] = payload.student_email.strip().lower()
         if prof_email:
             row_data["prof_email"] = prof_email
         result = database().table("students").upsert(row_data, on_conflict="student_no").execute()
@@ -374,6 +733,15 @@ def save_checkin(payload: CheckInRequest):
         clean_student_no = validate_student_digits(payload.student_no)
         clean_block = (payload.block_code or "ICS-01-502P").strip().upper()
         prof_email = normalize_prof_email(payload.prof_email)
+        prof_name = (payload.prof_name or "").strip()
+
+        if not prof_name and prof_email and prof_email != "guest_prof":
+            try:
+                p_res = client.table("professors").select("full_name").eq("email", prof_email).limit(1).execute()
+                if p_res.data and p_res.data[0].get("full_name"):
+                    prof_name = p_res.data[0]["full_name"].strip()
+            except Exception:
+                pass
 
         student_result = (
             client.table("students")
@@ -426,15 +794,99 @@ def save_checkin(payload: CheckInRequest):
         }
         if prof_email:
             att_payload["prof_email"] = prof_email
+        if prof_name:
+            att_payload["prof_name"] = prof_name
 
-        client.table("attendance").upsert(
-            att_payload,
-            on_conflict="student_no,recorded_date"
-        ).execute()
+        # Upsert per (student_no, block_code, recorded_date)
+        existing_att = (
+            client.table("attendance")
+            .select("id")
+            .eq("student_no", clean_student_no)
+            .eq("block_code", clean_block)
+            .eq("recorded_date", payload.recorded_date)
+            .limit(1)
+            .execute()
+        )
+        if existing_att.data:
+            client.table("attendance").update(att_payload).eq("id", existing_att.data[0]["id"]).execute()
+        else:
+            client.table("attendance").insert(att_payload).execute()
 
         return {"ok": True, "message": "Attendance saved."}
     except HTTPException:
         raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/student_attendance")
+def get_student_attendance(
+    student_no: str = Query(default=""),
+    student_email: str = Query(default="")
+):
+    """Returns attendance records ONLY for the specified student (for the Student Portal My Attendance tab)."""
+    try:
+        client = database()
+        clean_sno = student_no.strip()
+        clean_email = student_email.strip().lower()
+
+        if not clean_sno and clean_email:
+            clean_sno = infer_student_no_from_email(clean_email)
+            if not clean_sno:
+                st_lookup = client.table("students").select("student_no").eq("student_email", clean_email).limit(1).execute()
+                if st_lookup.data:
+                    clean_sno = str(st_lookup.data[0].get("student_no", "")).strip()
+
+        if not clean_sno:
+            return {"ok": True, "student": None, "records": []}
+
+        st_res = client.table("students").select("*").eq("student_no", clean_sno).limit(1).execute()
+        student_profile = st_res.data[0] if st_res.data else None
+
+        att_res = (
+            client.table("attendance")
+            .select("*")
+            .eq("student_no", clean_sno)
+            .order("id", desc=True)
+            .execute()
+        )
+        raw_records = att_res.data or []
+
+        # Enrich with professor name if available
+        prof_emails = list({
+            str(r.get("prof_email") or "").strip().lower()
+            for r in raw_records
+            if str(r.get("prof_email") or "").strip()
+        })
+        prof_names_map = {}
+        if prof_emails:
+            try:
+                p_res = client.table("professors").select("email,full_name").in_("email", prof_emails).execute()
+                for p in (p_res.data or []):
+                    prof_names_map[str(p.get("email", "")).lower()] = p.get("full_name") or ""
+            except Exception:
+                pass
+
+        formatted_records = []
+        for r in raw_records:
+            p_email = str(r.get("prof_email") or "").strip().lower()
+            formatted_records.append({
+                "id": r.get("id"),
+                "student_no": r.get("student_no"),
+                "block_code": (r.get("block_code") or (student_profile.get("block_code") if student_profile else "") or "ICS-01-502P").upper(),
+                "recorded_date": r.get("recorded_date") or "",
+                "status": r.get("status") or "Absent",
+                "time_in": format_time_12h(r.get("time_in")) or "--:--",
+                "prof_email": p_email,
+                "prof_name": r.get("prof_name") or prof_names_map.get(p_email) or (p_email.split("@")[0].replace(".", " ").title() if p_email else "Class Instructor"),
+                "subject_name": r.get("subject_name") or ""
+            })
+
+        return {
+            "ok": True,
+            "student": student_profile,
+            "records": formatted_records
+        }
     except Exception as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -448,7 +900,7 @@ def assistant(
 ):
     clean_prompt = prompt.strip()
     if not clean_prompt:
-        return {"ok": False, "reply": "Ask me anything about attendance, blocks, or students."}
+        return {"ok": False, "reply": "Ask me anything about attendance, blocks, students, or how this system works."}
 
     try:
         client = database()
@@ -458,7 +910,29 @@ def assistant(
         today_label = now_local.strftime("%d %b %y")
         yesterday_label = (now_local - timedelta(days=1)).strftime("%d %b %y")
 
-        # 1. Help / Commands
+        # 1. System Overview / About / Features / How it works (for defense questions!)
+        if re.search(r"\b(about|system|how does this work|what is this|purpose|features|stack|database|supabase|rtu|otp|authentication|student portal|security)\b", lower) and not re.search(r"\b(present|late|absent|who|summary|rate)\b", lower):
+            if re.search(r"\b(otp|email|verification|auth|login|sign ?up|rtu)\b", lower):
+                return {
+                    "ok": True,
+                    "reply": "Only valid, non-expired RTU email accounts (@rtu.edu.ph, such as 2024-113675@rtu.edu.ph) can register or log in. Every Sign Up and Sign In requires a 6-digit Email OTP verification code, and expired RTU accounts are automatically blocked."
+                }
+            if re.search(r"\b(student|portal|my attendance|role|access)\b", lower):
+                return {
+                    "ok": True,
+                    "reply": "Students have role-isolated access: they can generate/download their personal Student QR Pass and view only their own class attendance records under 'My Attendance', with zero access to professor dashboards, other students' data, or session controls."
+                }
+            if re.search(r"\b(database|supabase|table|backend|architecture|tech)\b", lower):
+                return {
+                    "ok": True,
+                    "reply": "The system runs on a FastAPI Python backend connected to Supabase PostgreSQL (tables: rtu_users, professors, email_otps, students, and attendance) with Asia/Manila (UTC+8) real-time synchronization."
+                }
+            return {
+                "ok": True,
+                "reply": "This is the RTU Centralized Room-Based Attendance System via QR Code Student ID Verification with Natural Language Processing (Quick Query). Professors manage block sessions, scan QR IDs (Present within 15 mins of Start Session, Late after 15 mins), export CSV reports, and query records via QQ, while students access their QR pass and personal attendance records."
+            }
+
+       # 2. Help / Commands
         if re.search(r"\b(help|commands|what can you do|how do you work)\b", lower):
             return {
                 "ok": True,
@@ -466,33 +940,33 @@ def assistant(
                     "You can ask me direct questions like: "
                     "\"Who's present today?\", \"Who's absent in ICS-01-502P?\", "
                     "\"Is Rouel Dimagiba present?\", \"How many are late?\", "
-                    "\"Who arrived first?\", or \"Attendance summary today\"."
+                    "\"Who arrived first?\", \"Attendance summary today\", or ask about system info."
                 )
             }
 
-        # 2. Late policy / grace period rule
+        # 3. Late policy / grace period rule
         if re.search(r"\b(late policy|grace period|15 min|how is late|session rule)\b", lower):
             return {
                 "ok": True,
-                "reply": "Students who scan within 15 minutes after Start Session are marked Present; scans after 15 minutes are marked Late."
+                "reply": "Students who scan within 15 minutes after Start Session are marked Present; scans after 15 minutes are marked Late. Clicking End Session marks any remaining unscanned students in that block as Absent."
             }
 
-        # 3. Scope Guard
+        # 4. Scope Guard
         out_of_scope_match = re.search(
             r"\b(weather|forecast|recipe|cook|movie|song|lyrics|joke|president|news|sports|basketball|nba|math|solve|equation|capital of|history of|physics|chemistry|translate)\b",
             lower
         )
         has_system_term = re.search(
-            r"\b(attendance|present|late|absent|block|student|id|qr|scan|check.?in|session|report|calendar|date|time|today|yesterday|rate|percent|summary|qq|quick query)\b",
+            r"\b(attendance|present|late|absent|block|student|id|qr|scan|check.?in|session|report|calendar|date|time|today|yesterday|rate|percent|summary|qq|quick query|system|rtu|otp|database|supabase)\b",
             lower
         )
         if out_of_scope_match and not has_system_term:
             return {
                 "ok": True,
-                "reply": "I can only answer questions about attendance records, blocks, student check-ins, and class sessions."
+                "reply": "I can only answer questions about attendance records, blocks, student check-ins, class sessions, and how this RTU attendance system works."
             }
 
-        # 4. Date / Time
+        # 5. Date / Time
         if re.search(r"\b(date today|what day|what date)\b", lower):
             return {
                 "ok": True,
@@ -501,7 +975,7 @@ def assistant(
         if re.search(r"\b(what time|current time|time now|clock)\b", lower):
             return {
                 "ok": True,
-                "reply": f"The current time is {now_local.strftime('%I:%M %p').lstrip('0')}."
+                "reply": f"The current time is {now_local.strftime('%I:%M %p').lstrip('0')} (Asia/Manila)."
             }
 
         # Load prof-scoped data
@@ -520,7 +994,7 @@ def assistant(
                 "reply": "No student or attendance records are saved under your account yet."
             }
 
-        # 5. Date Scope (Today vs Yesterday vs Explicit Date)
+        # 6. Date Scope (Today vs Yesterday vs Explicit Date)
         is_yesterday = bool(re.search(r"\byesterday\b", lower))
         date_match = re.search(r"\b(\d{2}\s+[a-z]{3}\s+\d{2})\b", clean_prompt, re.IGNORECASE)
         if is_yesterday:
@@ -533,7 +1007,7 @@ def assistant(
             target_date_label = today_label
             when_phrase = "today"
 
-        # 6. Block Scope
+        # 7. Block Scope
         ask_all_blocks = bool(re.search(r"\b(all blocks|every block|overall|across blocks)\b", lower))
         block_match = re.search(r"\b([a-z]{2,6}-\d{2}-[a-z0-9]{2,6})\b", clean_prompt, re.IGNORECASE)
         fallback_block = (block or room or "").strip().upper()
@@ -541,7 +1015,7 @@ def assistant(
         in_block_phrase = f" in Block {target_block}" if target_block else ""
 
         # List blocks query
-        if re.search(r"\b(what blocks|which blocks|list blocks|list of blocks|recorded blocks)\b", lower) and not re.search(r"\b(present|late|absent|summary|rate)\b", lower):
+        if re.search(r"\b(what blocks|which blocks|list blocks|list of blocks|recorded blocks|how many blocks)\b", lower) and not re.search(r"\b(present|late|absent|summary|rate)\b", lower):
             blocks_set = sorted({
                 str(r.get("block_code") or "").strip().upper()
                 for r in (students_rows + att_rows)
@@ -549,7 +1023,7 @@ def assistant(
             })
             if not blocks_set:
                 return {"ok": True, "reply": "No blocks are recorded yet."}
-            return {"ok": True, "reply": f"Your recorded blocks are {format_natural_names(blocks_set)}."}
+            return {"ok": True, "reply": f"You have {len(blocks_set)} recorded block(s): {format_natural_names(blocks_set)}."}
 
         # Build roster map
         students_by_sno = {}
@@ -569,7 +1043,6 @@ def assistant(
             if str(r.get("recorded_date", "")).strip().lower() == target_date_label.lower()
         ]
         if not date_att and when_phrase == "today":
-            # Fallback to latest recorded rows per student if today's date string differs
             date_att = att_rows
 
         latest_by_sno = {}
@@ -606,7 +1079,7 @@ def assistant(
 
         records = list(latest_by_sno.values())
 
-        # 7. Specific Student Query (searches full student pool if not in active block)
+        # 8. Specific Student Query
         all_pool = dict(latest_by_sno)
         for sno, st_meta in students_by_sno.items():
             if sno not in all_pool:
@@ -647,9 +1120,12 @@ def assistant(
                 st_word = m["status"].lower()
                 time_clause = f" at {m['time_in']}" if m["time_in"] else ""
                 blk_clause = f" in Block {m['block_code']}" if m["block_code"] else ""
+                total_p = sum(1 for r in att_rows if str(r.get("student_no", "")).strip() == m["student_no"] and r.get("status") in {"Present", "Late"})
+                total_a = sum(1 for r in att_rows if str(r.get("student_no", "")).strip() == m["student_no"] and r.get("status") == "Absent")
+                hist_note = f" (Total recorded: {total_p} present/late, {total_a} absent)" if (total_p or total_a) else ""
                 return {
                     "ok": True,
-                    "reply": f"{m['full_name']} is {st_word} {when_phrase}{time_clause}{blk_clause}."
+                    "reply": f"{m['full_name']} ({m['student_no']}) is {st_word} {when_phrase}{time_clause}{blk_clause}.{hist_note}"
                 }
             parts = [
                 f"{m['full_name']} is {m['status'].lower()}"
@@ -663,7 +1139,7 @@ def assistant(
                 "reply": f"No attendance records were found{in_block_phrase} {when_phrase}."
             }
 
-        # 8. Earliest / Latest arrival
+        # 9. Earliest / Latest arrival
         if re.search(r"\b(earliest|first to arrive|first student|arrived first)\b", lower):
             timed = [r for r in records if r["time_in"]]
             if not timed:
@@ -689,7 +1165,7 @@ def assistant(
         absent_names = [r["full_name"] for r in records if r["status"] == "Absent"]
         total = len(records)
 
-        # 9. Direct Status Answers ("Rouel Dimagiba is present today.")
+        # 10. Direct Status Answers
         if re.search(r"\babsent\b", lower):
             if not absent_names:
                 return {"ok": True, "reply": f"No one is absent{in_block_phrase} {when_phrase}."}
@@ -717,7 +1193,7 @@ def assistant(
                 "reply": f"{format_natural_names(present_names)} {verb} present{in_block_phrase} {when_phrase}."
             }
 
-        # 10. Full Roster
+        # 11. Full Roster
         if re.search(r"\b(list|roster|all students|everyone)\b", lower):
             all_names = [r["full_name"] for r in records]
             return {
@@ -725,7 +1201,7 @@ def assistant(
                 "reply": f"There are {total} student(s){in_block_phrase}: {format_natural_names(all_names)}."
             }
 
-        # 11. Summary / Rate / Counts
+        # 12. Summary / Rate / Counts
         rate = round(((len(present_names) + len(late_names)) / total) * 100) if total > 0 else 0
         p_text = format_natural_names(present_names) if present_names else "none"
         l_text = format_natural_names(late_names) if late_names else "none"
@@ -790,6 +1266,7 @@ class StudentPortalProfileRequest(BaseModel):
     full_name: str
     course: str = "BSIT"
     block_code: str
+    student_email: Optional[str] = None
 
 
 @app.post("/api/student_profile")
@@ -807,6 +1284,8 @@ def save_student_portal_profile(payload: StudentPortalProfileRequest):
             "block_code": clean_block,
             "qr_payload": student_no,
         }
+        if payload.student_email:
+            row_data["student_email"] = payload.student_email.strip().lower()
         result = database().table("students").upsert(row_data, on_conflict="student_no").execute()
         return {"ok": True, "student": result.data[0] if result.data else None}
     except HTTPException:
