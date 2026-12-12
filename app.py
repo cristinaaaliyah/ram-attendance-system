@@ -290,24 +290,49 @@ def serve_rtu_bg():
 
 
 def finalize_user_signup(client: Client, clean_email: str, password: str, resolved_name: str, clean_role: str) -> dict:
-    inferred_sno = infer_student_no_from_email(clean_email) if clean_role == "student" else ""
+    inferred_sno = infer_student_no_from_email(clean_email)
+    if inferred_sno:
+        clean_role = "student"
+
     user_id = ""
+    user_meta = {
+        "full_name": resolved_name,
+        "role": clean_role,
+        "student_no": inferred_sno
+    }
+
     try:
         created = client.auth.admin.create_user({
             "email": clean_email,
             "password": password,
             "email_confirm": True,
-            "user_metadata": {
-                "full_name": resolved_name,
-                "role": clean_role,
-                "student_no": inferred_sno
-            }
+            "user_metadata": user_meta
         })
         if created and created.user:
             user_id = str(created.user.id)
     except Exception as e:
-        # If user already exists in Supabase Auth, verify password or update
-        if "already" not in str(e).lower():
+        err_msg = str(e).lower()
+        if "already" in err_msg or "registered" in err_msg or "exists" in err_msg:
+            # Hanapin ang existing Auth user at i-sync ang password + email_confirm
+            try:
+                existing_rtu = client.table("rtu_users").select("auth_user_id").eq("email", clean_email).limit(1).execute()
+                if existing_rtu.data and existing_rtu.data[0].get("auth_user_id"):
+                    user_id = str(existing_rtu.data[0]["auth_user_id"])
+                if not user_id:
+                    users_page = client.auth.admin.list_users()
+                    for u in (users_page or []):
+                        if (getattr(u, "email", "") or "").lower() == clean_email:
+                            user_id = str(u.id)
+                            break
+                if user_id:
+                    client.auth.admin.update_user_by_id(user_id, {
+                        "password": password,
+                        "email_confirm": True,
+                        "user_metadata": user_meta
+                    })
+            except Exception as sync_err:
+                raise HTTPException(status_code=400, detail=f"Unable to sync existing account: {sync_err}")
+        else:
             raise HTTPException(status_code=400, detail=str(e))
 
     try:
