@@ -380,6 +380,11 @@ Sign In
 Sign In
 </button>
 </form>
+<div class="text-center mt-2">
+  <button type="button" onclick="openForgotPasswordModal()" class="text-xs font-semibold text-[#1f29c7] hover:underline">
+    Forgot Password?
+  </button>
+</div>
 <p class="text-center text-xs sm:text-sm font-semibold text-slate-700 pt-1">
 Don't have an account?
 <button type="button" onclick="switchScreen('signup')" class="text-[#1f29c7] font-extrabold hover:underline ml-1">
@@ -389,7 +394,34 @@ Sign Up
 </div>
 </div>
 </div>
+<div id="forgot-password-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
+  <div class="bg-white rounded-[28px] max-w-md w-full p-6 sm:p-8 text-slate-900 shadow-2xl border border-slate-200">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-lg font-bold text-slate-900">Reset RTU Password</h3>
+      <button type="button" onclick="closeForgotPasswordModal()" class="w-9 h-9 rounded-full bg-indigo-100 text-[#1d2891] flex items-center justify-center font-bold">&times;</button>
+    </div>
+    <p class="text-xs text-slate-500 mb-4">Enter your registered <b>@rtu.edu.ph</b> email to request a 6-digit reset OTP.</p>
 
+    <div class="space-y-3">
+      <input id="fp-email" type="email" placeholder="2024-113675@rtu.edu.ph" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+      <button type="button" onclick="sendForgotPasswordOtp()" class="w-full rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
+        Send Reset OTP
+      </button>
+
+      <div id="fp-backup-box" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-800">
+        Backup OTP Code: <span id="fp-backup-code" class="font-mono font-bold"></span>
+      </div>
+
+      <div id="fp-reset-fields" class="hidden space-y-3 pt-2 border-t border-slate-200">
+        <input id="fp-otp" type="text" maxlength="6" placeholder="Enter 6-digit OTP" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+        <input id="fp-new-password" type="password" placeholder="New password (min. 6 chars)" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm" />
+        <button type="button" onclick="submitForgotPasswordReset()" class="w-full rounded-xl bg-[#1f29c7] py-2.5 text-sm font-semibold text-white hover:opacity-95">
+          Update Password
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
 <!-- HYBRID EMAIL OTP VERIFICATION MODAL (FOR BOTH SIGN UP & SIGN IN) -->
 <div id="otp-verification-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
   <div class="bg-white rounded-[28px] max-w-md w-full p-6 sm:p-8 text-slate-900 shadow-2xl border-2 border-slate-900 space-y-4">
@@ -920,7 +952,16 @@ Centro Attendance System • Attendance Report & Analytics
 <div id="ai-response-bubble" class="bg-white text-slate-900 text-xs sm:text-sm font-medium px-4 sm:px-6 py-3.5 sm:py-4 rounded-[22px] rounded-tl-sm shadow-xl max-w-2xl leading-relaxed"></div>
 </div>
 </div>
-
+<div id="qq-suggestion-chips" class="w-full max-w-2xl flex flex-wrap justify-center gap-2 mb-3 px-1">
+  <button type="button" onclick="selectQuickQuerySuggestion(this.textContent)" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">Who is Present today?</button>
+  <button type="button" onclick="selectQuickQuerySuggestion(this.textContent)" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">Who is Late in the active session?</button>
+  <button type="button" onclick="selectQuickQuerySuggestion(this.textContent)" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">List all Absent students</button>
+  <button type="button" onclick="selectQuickQuerySuggestion(this.textContent)" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">What is the status of the current session?</button>
+  <button type="button" onclick="selectQuickQuerySuggestion(this.textContent)" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">Show attendance summary for today</button>
+  <button type="button" onclick="selectQuickQuerySuggestion(this.textContent)" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">How many students are Present, Late, and Absent?</button>
+  <button type="button" onclick="selectQuickQuerySuggestion(this.textContent)" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">Who has no Time-In yet?</button>
+  <button type="button" onclick="selectQuickQuerySuggestion(this.textContent)" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">Which block is currently active?</button>
+ </div> 
 <div class="w-full max-w-2xl bg-[#6e747d]/90 backdrop-blur-md rounded-full px-3.5 sm:px-5 py-2 flex items-center space-x-2 sm:space-x-3 shadow-2xl border border-white/10">
 <button type="button" onclick="sendCustomAiMessage()" title="Send Prompt" class="text-white hover:text-indigo-200 transition shrink-0">
 <i class="fa-solid fa-circle-plus text-lg sm:text-xl"></i>
@@ -1080,9 +1121,66 @@ const SESSION_STORAGE_KEY = 'ram_attendance_active_session_v1';
 const STUDENT_PROFILES_STORAGE_KEY = 'ram_attendance_student_portal_profiles_v1';
 const LATE_THRESHOLD_MINUTES = 15;
 const RTU_EMAIL_PATTERN = /^[a-z0-9._-]+@rtu\.edu\.ph$/i;
-const RTU_STUDENT_EMAIL_PATTERN = /^(\d{4}-\d{4,10})@rtu\.edu\.ph$/i;
+const RTU_STUDENT_EMAIL_PATTERN = /^(\d{4}-\d{4,10})@rtu\.edu\.ph$/i; 
+function compareStudentsAlpha(a, b) {
+  const nameA = String(a?.full_name || a?.student_name || a?.name || '').trim();
+  const nameB = String(b?.full_name || b?.student_name || b?.name || '').trim();
+  return nameA.localeCompare(nameB, undefined, { sensitivity: 'base', numeric: true });
+}
 
+function sortStudentsAlphabetically(studentsList) {
+  return [...(Array.isArray(studentsList) ? studentsList : [])].sort(compareStudentsAlpha);
+}
 let pendingOtpFlow = null;
+
+function openForgotPasswordModal() {
+  const signInEmail = document.querySelector('#screen-login input[type="email"]')?.value?.trim() || '';
+  document.getElementById('fp-email').value = signInEmail;
+  document.getElementById('fp-reset-fields').classList.add('hidden');
+  document.getElementById('fp-backup-box').classList.add('hidden');
+  const modal = document.getElementById('forgot-password-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closeForgotPasswordModal() {
+  const modal = document.getElementById('forgot-password-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+async function sendForgotPasswordOtp() {
+  const email = document.getElementById('fp-email').value.trim();
+  const res = await fetch('/api/forgot-password/request', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email })
+  });
+  const data = await res.json();
+  if (!res.ok) return alert(data.detail || 'Failed to send reset OTP.');
+
+  document.getElementById('fp-reset-fields').classList.remove('hidden');
+  if (data.backup_otp) {
+    document.getElementById('fp-backup-code').textContent = data.backup_otp;
+    document.getElementById('fp-backup-box').classList.remove('hidden');
+  }
+}
+
+async function submitForgotPasswordReset() {
+  const email = document.getElementById('fp-email').value.trim();
+  const otp_code = document.getElementById('fp-otp').value.trim();
+  const password = document.getElementById('fp-new-password').value;
+  const res = await fetch('/api/forgot-password/reset', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, otp_code, password })
+  });
+  const data = await res.json();
+  if (!res.ok) return alert(data.detail || 'Failed to update password.');
+
+  alert(data.message || 'Password updated!');
+  closeForgotPasswordModal();
+}
 
 function isValidRtuEmail(email) {
   return RTU_EMAIL_PATTERN.test(String(email || '').trim());
@@ -2104,7 +2202,7 @@ function updateCheckInHeader() {
 function getStudentsForBlock(blockName) {
   if (!blockName) return [];
   const target = normalizeBlockName(blockName);
-  return sortAttendanceNewestFirst(
+  return sortStudentsAlphabetically(
     studentsData.filter(s => normalizeBlockName(s.block) === target)
   );
 }
@@ -3471,7 +3569,7 @@ async function processScannedQrCode(decodedText) {
 }
 
 function exportAttendanceReportCsv() {
-  const rows = getFilteredReportRecords();
+  const rows = sortStudentsAlphabetically(getFilteredReportRecords());
   if (!rows.length) {
     alert('No attendance records to export for the current filter.');
     return;
@@ -3700,7 +3798,7 @@ function updateCounters() {
 }
 
 function renderAllViews() {
-  studentsData = sortAttendanceNewestFirst(studentsData);
+  studentsData = sortStudentsAlphabetically(studentsData);
   attendanceHistory = sortAttendanceNewestFirst(attendanceHistory);
   saveLocalStudents();
   saveAttendanceHistory();
@@ -4013,6 +4111,12 @@ function sendCustomAiMessage() {
   if (!text) return;
   executeAiPrompt(text);
   input.value = '';
+}function selectQuickQuerySuggestion(promptText) {
+  const inputEl = document.getElementById('ai-custom-input');
+  if (!inputEl) return;
+  inputEl.value = String(promptText || '').trim();
+  inputEl.focus();
+  sendCustomAiMessage();
 }
 
 function setMicListeningState(listening) {

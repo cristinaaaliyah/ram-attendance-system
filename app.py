@@ -6,6 +6,7 @@ from pathlib import Path
 import random
 import re
 import smtplib
+import secrets
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -1313,6 +1314,88 @@ def save_student_portal_profile(payload: StudentPortalProfileRequest):
             row_data["student_email"] = payload.student_email.strip().lower()
         result = database().table("students").upsert(row_data, on_conflict="student_no").execute()
         return {"ok": True, "student": result.data[0] if result.data else None}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    
+@app.post("/api/forgot-password/request")
+def forgot_password_request(payload: AuthRequest):
+
+    try:
+        clean_email = validate_rtu_email(payload.email)
+        client = database()
+        existing = client.table("rtu_users").select("auth_user_id,full_name,role").eq("email", clean_email).limit(1).execute()
+        if not existing.data:
+            raise HTTPException(status_code=404, detail="No registered RTU account found for this email.")
+
+        otp_code = f"{secrets.randbelow(1000000):06d}"
+        expires_at = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+        client.table("email_otps").insert({
+            "email": clean_email,
+            "otp_code": otp_code,
+            "purpose": "password_reset",
+            "expires_at": expires_at,
+            "used": False
+        }).execute()
+
+        email_sent = False
+        return {
+            "ok": True,
+            "email": clean_email,
+            "email_sent": email_sent,
+            "backup_otp": otp_code,
+            "message": "Verification OTP generated for password reset."
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/forgot-password/reset")
+def forgot_password_reset(payload: AuthRequest):
+    try:
+        clean_email = validate_rtu_email(payload.email)
+        code = (payload.otp_code or "").strip()
+        new_password = (payload.password or "").strip()
+        if len(new_password) < 6:
+            raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+
+        client = database()
+        otp_rows = (
+            client.table("email_otps")
+            .select("*")
+            .eq("email", clean_email)
+            .eq("otp_code", code)
+            .eq("used", False)
+            .order("created_at", desc=True)
+            .limit(1)
+            .execute()
+        )
+        if not otp_rows.data:
+            raise HTTPException(status_code=400, detail="Invalid or expired OTP code.")
+
+        otp_row = otp_rows.data[0]
+        client.table("email_otps").update({"used": True}).eq("id", otp_row["id"]).execute()
+
+        user_id = ""
+        existing = client.table("rtu_users").select("auth_user_id").eq("email", clean_email).limit(1).execute()
+        if existing.data and existing.data[0].get("auth_user_id"):
+            user_id = str(existing.data[0]["auth_user_id"])
+        if not user_id:
+            for u in (client.auth.admin.list_users() or []):
+                if (getattr(u, "email", "") or "").lower() == clean_email:
+                    user_id = str(u.id)
+                    break
+        if not user_id:
+            raise HTTPException(status_code=404, detail="Auth user record not found.")
+
+        client.auth.admin.update_user_by_id(user_id, {
+            "password": new_password,
+            "email_confirm": True
+        })
+        return {"ok": True, "message": "Password updated successfully. You can now sign in."}
     except HTTPException:
         raise
     except Exception as exc:
